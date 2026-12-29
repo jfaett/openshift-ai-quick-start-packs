@@ -1,0 +1,60 @@
+{
+ "apiVersion": "v1",
+ "generated": "2026-01-01T00:00:00Z",
+ "entries": {
+  "approve-a-discount": [
+   {
+    "apiVersion": "v2",
+    "name": "approve-a-discount",
+    "version": "1.0.1",
+    "appVersion": "1.0.1",
+    "type": "application",
+    "description": "Say yes to the right deals, right away.",
+    "annotations": {
+     "charts.openshift.io/name": "Approve a discount"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "718dae6b643019e8db0e9792241d04402b30dde7b675da2174bd73d9fd99288e",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/approve-a-discount-1.0.1.tgz"
+    ]
+   }
+  ],
+  "handle-a-request": [
+   {
+    "apiVersion": "v2",
+    "name": "handle-a-request",
+    "version": "1.1.1",
+    "appVersion": "1.1.1",
+    "type": "application",
+    "description": "Clear the request pile, by the rules.",
+    "annotations": {
+     "charts.openshift.io/name": "Handle a request"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "46876ce8f1d929e7bb88fdd5b41b5c95abd1d53c02dfcdbc633a77585893cdff",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/handle-a-request-1.1.1.tgz"
+    ]
+   }
+  ],
+  "handle-a-return": [
+   {
+    "apiVersion": "v2",
+    "name": "handle-a-return",
+    "version": "1.1.1",
+    "appVersion": "1.1.1",
+    "type": "application",
+    "description": "Answer every return in seconds, by the policy.",
+    "annotations": {
+     "charts.openshift.io/name": "Handle a return"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "24d89256413948d61176645362e955badfec1e4bed50b45dad647e62794c5cd4",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/handle-a-return-1.1.1.tgz"
+    ]
+   }
+  ]
+ }
+}

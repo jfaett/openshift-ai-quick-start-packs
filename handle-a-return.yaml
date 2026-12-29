@@ -1,0 +1,1943 @@
+# Handle a return. Drop this file into Import YAML in your Developer Sandbox project, then choose Create.
+apiVersion: "v1"
+kind: "ServiceAccount"
+metadata:
+  name: "handle-a-return"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+  annotations: {"serviceaccounts.openshift.io/oauth-redirectreference.app": "{\"kind\": \"OAuthRedirectReference\", \"apiVersion\": \"v1\", \"reference\": {\"kind\": \"Route\", \"name\": \"handle-a-return\"}}"}
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "handle-a-return-document"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+data:
+  document.txt: |
+    # Returning an unused item
+
+    Customers may send back an item they have not used, in its original packaging.
+    Limit: at most 30 days after delivery
+
+    # Reporting a faulty item
+
+    An item that stops working is repaired or replaced at no cost.
+    Limit: at most 365 days after delivery
+
+    # Cancelling an order
+
+    An order can be cancelled for a full refund before it leaves the warehouse.
+    Limit: at most 2 days after ordering
+
+    # Price match
+
+    If the same item is cheaper at another shop after the purchase, the difference is refunded.
+    Limit: at most 14 days after the purchase
+
+    # Changing a delivery date
+
+    Customers may move a home delivery to a later date.
+    Limit: at least 3 days ahead
+
+    # Store credit for a complaint
+
+    Store credit may be offered to a customer who had a poor experience.
+    Limit: at most 50 dollars of credit
+    Needs: manager approval
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "handle-a-return-ca"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+  annotations: {"service.beta.openshift.io/inject-cabundle": "true"}
+---
+apiVersion: "v1"
+kind: "Service"
+metadata:
+  name: "handle-a-return"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+  annotations: {"service.beta.openshift.io/serving-cert-secret-name": "handle-a-return-tls"}
+spec:
+  selector: {"app": "handle-a-return"}
+  ports: [{"name": "https", "port": 8443, "targetPort": "https"}, {"name": "metrics", "port": 9090, "targetPort": "metrics"}]
+---
+apiVersion: "route.openshift.io/v1"
+kind: "Route"
+metadata:
+  name: "handle-a-return"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+  annotations: {"haproxy.router.openshift.io/timeout": "120s", "haproxy.router.openshift.io/balance": "roundrobin", "haproxy.router.openshift.io/disable_cookies": "true"}
+spec:
+  to: {"kind": "Service", "name": "handle-a-return"}
+  port: {"targetPort": "https"}
+  tls: {"termination": "reencrypt", "insecureEdgeTerminationPolicy": "Redirect"}
+---
+apiVersion: "apps/v1"
+kind: "Deployment"
+metadata:
+  name: "handle-a-return"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return", "app.openshift.io/runtime": "python"}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector: {"matchLabels": {"app": "handle-a-return"}}
+  template:
+    metadata:
+      labels: {"app": "handle-a-return"}
+      annotations: {"code": "90daa1bf1c721e95"}
+    spec:
+      serviceAccountName: "handle-a-return"
+      enableServiceLinks: false
+      initContainers: [{"name": "session", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-c", "import hashlib,hmac,pathlib;k=pathlib.Path('/tls/tls.key').read_bytes();pathlib.Path('/session/key').write_text(hmac.new(k,b'sandbox app session',hashlib.sha256).hexdigest()[:32])"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"cpu": "500m", "memory": "128Mi"}}, "volumeMounts": [{"name": "tls", "mountPath": "/tls", "readOnly": true}, {"name": "session", "mountPath": "/session"}]}]
+      containers: [{"name": "app", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-B", "-u", "/app/app.py"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "env": [{"name": "INSTRUCTIONS", "value": "Be friendly and brief."}, {"name": "DECIDE", "value": "rules"}, {"name": "APP_TITLE", "value": "Handle a return"}, {"name": "MODEL", "value": "granite-4.0-3b"}, {"name": "MODEL_URL", "value": "http://handle-a-return-model:8080/v1"}, {"name": "APP_NAME", "value": "handle-a-return"}, {"name": "DOCUMENT", "value": "/document/document.txt"}], "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "256Mi"}}, "volumeMounts": [{"name": "code", "mountPath": "/app", "readOnly": true}, {"name": "document", "mountPath": "/document", "readOnly": true}, {"name": "ca", "mountPath": "/ca", "readOnly": true}, {"name": "key", "mountPath": "/key", "readOnly": true}], "ports": [{"name": "metrics", "containerPort": 9090}]}, {"name": "sign-in", "image": "image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4", "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": false, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "env": [{"name": "PROJECT", "valueFrom": {"fieldRef": {"fieldPath": "metadata.namespace"}}}], "args": ["--provider=openshift", "--https-address=:8443", "--http-address=", "--email-domain=*", "--upstream=http://127.0.0.1:8080", "--openshift-service-account=handle-a-return", "--tls-cert=/tls/tls.crt", "--tls-key=/tls/tls.key", "--cookie-secret-file=/session/key", "--skip-auth-regex=^/health$", "--pass-basic-auth=false", "--upstream-timeout=120s", "--openshift-sar={\"namespace\":\"$(PROJECT)\",\"resource\":\"configmaps\",\"verb\":\"update\"}"], "ports": [{"name": "https", "containerPort": 8443}], "readinessProbe": {"httpGet": {"path": "/health", "port": "https", "scheme": "HTTPS"}, "periodSeconds": 3}, "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"cpu": "500m", "memory": "128Mi"}}, "volumeMounts": [{"name": "tls", "mountPath": "/tls", "readOnly": true}, {"name": "session", "mountPath": "/session", "readOnly": true}]}]
+      volumes: [{"name": "code", "configMap": {"name": "handle-a-return-code"}}, {"name": "document", "configMap": {"name": "handle-a-return-document"}}, {"name": "ca", "configMap": {"name": "handle-a-return-ca", "optional": true}}, {"name": "key", "secret": {"secretName": "handle-a-return-key", "optional": true}}, {"name": "tls", "secret": {"secretName": "handle-a-return-tls"}}, {"name": "session", "emptyDir": {"medium": "Memory", "sizeLimit": "1Mi"}}]
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "handle-a-return-code"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+data:
+  app.py: |
+    """Read a request, check it against the rules, draft the reply. Then see what OpenShift did. Standard library only.
+
+    The model reads the request and writes the reply. The decision comes from the Limit and Needs lines in the
+    rules, so changing a rule changes the outcome. Anything unclear goes to a person.
+    """
+    import json
+    import os
+    import re
+    import socket
+    import ssl
+    import threading
+    import time
+    from http.client import HTTPConnection, HTTPSConnection
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    import hands
+    import manifest
+    from manifest import split
+
+    ROOT = Path(__file__).parent
+    SPEC = json.loads((ROOT / 'app.json').read_text())
+    WHO = SPEC['asker']
+    A_WHO = ('an ' if WHO[0] in 'aeiou' else 'a ') + WHO
+    STARTED = int(time.time())
+    SLOTS = threading.BoundedSemaphore(4)
+    MAX_DOC = 100_000
+    DAYS = dict(days=1, weeks=7, months=30)
+    STOP = set('the and for with that how can does what when after from any this are our your you who where which will'.split())
+    COUNTS, COUNTING = dict(approve=0, decline=0, person=0, blocked=0, no_ai=0, seconds=0.0), threading.Lock()
+
+    READ = f"""Read {A_WHO} request and pull out the facts. Do not decide anything. Return JSON.
+    rule: the name of the one rule the request is about, or "none" if no rule covers the topic.
+    amount: the number the {WHO} gives for what the rule counts: how many, how long ago, how far ahead or how much. "6 days from now" is 6 days. Null if the request gives none.
+    unit: the unit of that number.
+    approved: true only if the {WHO} says a manager already approved."""
+    CHECK = f"""Check one reading of {A_WHO} request. Return JSON.
+    covers: true only if the request asks for exactly what the rule is about."""
+    JUDGE = f"""You handle {WHO} requests using only the company rules below. Return JSON.
+    rule: the name of the one rule about this topic, or "none".
+    decision: "approve", "decline", or "person" if no rule covers it or something is missing."""
+    WRITE = f"""Write a short reply to {A_WHO} about their request. Tell them the outcome you are given and the reason, in plain \
+    words. Never change the outcome. Use only the facts given: no other dates, steps, promises, names or contacts. Two sentences \
+    at most, nothing else."""
+
+
+    class Refused(Exception):
+        pass
+
+
+    def setting(name, default=''):
+        return os.getenv(name) or SPEC['settings'].get(name) or default
+
+
+    def name():
+        return setting('APP_NAME', SPEC['id'])
+
+
+    def near(url):
+        """Is this model in the visitor's own project? Addresses there have no dots."""
+        return '.' not in (urlsplit(url).hostname or '')
+
+
+    def settings():
+        return dict(title=setting('APP_TITLE', SPEC['title'])[:80], model=setting('MODEL', manifest.MODEL)[:120],
+                    url=setting('MODEL_URL', manifest.model_url(name())), instructions=setting('INSTRUCTIONS')[:400],
+                    decide='model' if setting('DECIDE') == 'model' else 'rules')
+
+
+    def words(text):
+        # Drop a plural "s" so "expense" finds "expenses".
+        return {w[:-1] if w.endswith('s') and len(w) > 4 else w
+                for w in re.findall(r'[a-z0-9]{3,}', text.lower()) if w not in STOP}
+
+
+    def find(rows, request, count=8):
+        """Short rule sets go to the model whole. Longer ones are narrowed to the closest rules, in their own order."""
+        terms = words(request)
+        def score(row):
+            title = words(row['title'])
+            return 2 * len(terms & title) + len(terms & (title | words(row['text'])))
+        best = sorted(rows, key=lambda r: -score(r))
+        top = best[0] if best and score(best[0]) else None
+        return sorted(best[:count], key=rows.index), top
+
+
+    def number(value):
+        return f'{value:g}'
+
+
+    def measure(amount, unit, what=''):
+        """An amount in words, such as "1 day of notice"."""
+        one = unit[:-1] if amount == 1 and unit.endswith('s') else unit
+        return ' '.join(filter(None, [number(amount), one, what]))
+
+
+    def decide(rule, amount, unit, approved):
+        """The outcome and the reason, from the rule alone."""
+        if not rule:
+            return 'person', 'No rule covers this.'
+        limit = rule['limit']
+        if not limit:
+            return 'person', 'This rule has no limit the app can check.'
+        unclear = 'person', f'The request does not give a clear number of {limit["unit"]}.'
+        if amount is None:
+            return unclear
+        if unit in DAYS and limit['unit'] in DAYS:
+            amount, top, unit = amount * DAYS[unit], limit['amount'] * DAYS[limit['unit']], 'days'
+        elif unit == limit['unit']:
+            top = limit['amount']
+        else:
+            return unclear
+        shown = measure(amount, unit, limit['what'])
+        if limit['kind'] == 'most' and amount > top:
+            return 'decline', f'{shown} is over the limit of {number(top)}.'
+        if limit['kind'] == 'least' and amount < top:
+            return 'decline', f'{shown} is less than the {number(top)} needed.'
+        if rule['needs'] and not approved:
+            return 'person', f'It still needs {rule["needs"]}.'
+        return 'approve', f'{shown} is within the limit of at {limit["kind"]} {number(top)}.'
+
+
+    def post(url, payload, headers=None, timeout=60):
+        base = urlsplit(url)
+        host = base.hostname or ''
+        near = '.' not in host or host.endswith(('.svc', '.svc.cluster.local'))
+        if base.scheme == 'https':
+            context = ssl.create_default_context()
+            for extra in (setting('SERVICE_CA', '/ca/service-ca.crt'),):
+                if Path(extra).exists():
+                    context.load_verify_locations(extra)
+            client = HTTPSConnection(host, base.port or 443, timeout=timeout, context=context)
+        elif base.scheme == 'http' and near:  # plain http never leaves the cluster
+            client = HTTPConnection(host, base.port or 80, timeout=timeout)
+        else:
+            raise ValueError('A model outside the cluster must use https')
+        try:
+            client.request('POST', base.path, body=json.dumps(payload).encode(),
+                           headers={'Content-Type': 'application/json', **(headers or {})})
+            response = client.getresponse()
+            return response.status, response.read(200_001)
+        finally:
+            client.close()
+
+
+    def complete(system, user, tokens, schema=None):
+        """One call to any OpenAI-compatible endpoint. Returns the text and the model that says it answered."""
+        now, headers = settings(), {}
+        key = Path(setting('KEY_FILE', '/key/key'))
+        if key.exists():
+            headers['Authorization'] = 'Bearer ' + key.read_text().strip()
+        payload = dict(model=now['model'], messages=[dict(role='system', content=system), dict(role='user', content=user)])
+        if schema:
+            payload['response_format'] = dict(type='json_schema', json_schema=dict(name='result', strict=True, schema=schema))
+        # Endpoints disagree on these names, so a 400 gets one retry with the newer, smaller set.
+        for extra in (dict(temperature=0, max_tokens=tokens, chat_template_kwargs=dict(enable_thinking=False)),
+                      dict(max_completion_tokens=tokens + 2000)):
+            status, raw = post(now['url'].rstrip('/') + '/chat/completions', dict(payload, **extra), headers)
+            if status not in (400, 422):
+                break
+        if status in (401, 403):
+            raise Refused(f'The model refused the key (error {status}).')
+        if status != 200:
+            raise RuntimeError(f'model returned {status}')
+        body = json.loads(raw)
+        choice = body['choices'][0]
+        if choice.get('finish_reason') == 'length':
+            raise RuntimeError('cut off')
+        text = re.sub(r'(?s)^.*</think>', '', choice['message']['content']).strip()
+        return re.sub(r'^```(?:json)?\s*|\s*```$', '', text), str(body.get('model') or now['model'])[:120]
+
+
+    def label(row):
+        """Small models match a name more reliably than a number."""
+        return row['title'] if row['named'] else row['id']
+
+
+    WORDS = dict(zip('one two three four five six seven eight nine ten eleven twelve'.split(), range(1, 13)),
+                 twenty=20, thirty=30, couple=2, a=1, an=1, last=1, next=1, tomorrow=1, yesterday=1)
+
+
+    def stated(request, amount):
+        """Is this number really in the request? Small models sometimes make one up."""
+        text = re.sub(r'day (after tomorrow|before yesterday)', ' 2 ', request.lower())
+        found = {float(n.replace(',', '')) for n in re.findall(r'\d[\d,]*(?:\.\d+)?', text)}
+        found |= {float(WORDS[w]) for w in re.findall(r'[a-z]+', text) if w in WORDS}
+        return any(abs(amount - n * by) < .01 for n in found for by in (1, 7, 30, 1 / 7, 1 / 30))
+
+
+    def vouched(request):
+        """Does the request itself name someone who approved it? A model's word is not enough, because a wrong yes costs most."""
+        text = request.lower().replace('’', "'")
+        who = r"\b(manager|boss|supervisor|director|team lead|lead)\b"
+        yes = r"\b(approved|approves|approval|signed (it )?off|signed off on|said (yes|ok|okay|it's fine)|agreed|ok'd|okayed|authori[sz]ed|gave permission)\b"
+        no = r"\b(no|not|without|never|pending|waiting|yet|need|needs|will|if|ask|asking|hasn't|haven't|didn't|isn't|wasn't|should|can|could)\b"
+        for part in re.split(r'[.!?;\n]+|,? but ', text):
+            if re.search(who, part) and re.search(yes, part) and not re.search(no, part):
+                return True
+        return False
+
+
+    def form(rows, **extra):
+        fields = dict(rule=dict(type='string', enum=[label(r) for r in rows] + ['none']), **extra)
+        return dict(type='object', additionalProperties=False, required=list(fields), properties=fields)
+
+
+    def spoken(row):
+        """The enforced part of a rule, as words."""
+        limit = row['limit']
+        return ' '.join(filter(None, [limit and f'Limit: at {limit["kind"]} {measure(limit["amount"], limit["unit"], limit["what"])}.',
+                                      row['needs'] and f'Needs: {row["needs"]}.']))
+
+
+    def counted(row):
+        return f'Counted in {row["limit"]["unit"]} {row["limit"]["what"]}'.strip() + '.' if row['limit'] else ''
+
+
+    def listing(rows, limits=False):
+        """A model that only reads never sees the limits, so it cannot mistake one for a fact in the request."""
+        return '\n\nRules:\n' + '\n'.join(f'{label(r)}: {r["text"]} {spoken(r) if limits else counted(r)}'.strip() for r in rows)
+
+
+    def read(request, rows, how):
+        """What the model made of the request: rule, outcome, reason and the facts it used."""
+        by_name = {label(r): r for r in rows}
+        if how == 'model':
+            text, model = complete(JUDGE + listing(rows, True), request, 120, form(
+                rows, decision=dict(type='string', enum=['approve', 'decline', 'person'])))
+            reply = json.loads(text)
+            if reply['decision'] not in ('approve', 'decline', 'person'):
+                raise RuntimeError('invalid reply')
+            return by_name.get(reply['rule']), reply['decision'], 'The model decided alone.', '', model
+        rule, amount, unit, approved, model = facts(request, rows)
+        decision, reason = decide(rule, amount, unit, approved)
+        if decision != 'person' and not agreed(request, rule, amount, unit, decision == 'approve'):
+            decision, reason = 'person', 'The app was not sure it read this correctly.'
+        return rule, decision, reason, measure(amount, unit) if amount is not None and unit != 'none' else '', model
+
+
+    def agreed(request, rule, amount, unit, yes):
+        """A second look before anything is settled. A yes must also get the number right, because a wrong yes costs most."""
+        if yes and not stated(request, amount):
+            return False
+        text, _ = complete(CHECK + f'\nnumber: true only if "{number(amount)} {unit}" is the number this rule is about in the '
+                           f'request.\n\nRule: {label(rule)}. {rule["text"]}', plain(request), 40, dict(
+            type='object', additionalProperties=False, required=['covers', 'number'],
+            properties=dict(covers=dict(type='boolean'), number=dict(type='boolean'))))
+        reply = json.loads(text)
+        return reply['covers'] is True and (reply['number'] is True or not yes)
+
+
+    def plain(request):
+        """Spell out the near days, which small models miscount."""
+        near = {'the day after tomorrow': '2 days from now', 'the day before yesterday': '2 days ago',
+                'tomorrow': '1 day from now', 'yesterday': '1 day ago'}
+        return re.sub(r'(?i)\b(the day after tomorrow|the day before yesterday|tomorrow|yesterday)\b',
+                      lambda m: f'{m[0]} ({near[m[0].lower()]})', request)
+
+
+    def units(rows):
+        """What a number can be counted in. Rules may add their own, such as percent or seats."""
+        known = ['days', 'weeks', 'months', 'dollars']
+        return known + sorted({r['limit']['unit'] for r in rows if r['limit']} - set(known)) + ['none']
+
+
+    def facts(request, rows):
+        """The rule, number and approval the model finds in a request."""
+        by_name = {label(r): r for r in rows}
+        text, model = complete(READ + listing(rows), plain(request), 120, form(
+            rows, amount=dict(type=['number', 'null']),
+            unit=dict(type='string', enum=units(rows)), approved=dict(type='boolean')))
+        reply = json.loads(text)
+        amount, unit, rule = reply['amount'], reply['unit'], by_name.get(reply['rule'])
+        if isinstance(amount, bool) or not isinstance(amount, (int, float, type(None))):
+            raise RuntimeError('invalid reply')
+        return rule, amount, unit, reply['approved'] is True and vouched(request), model
+
+
+    def draft(data, *_):
+        """The reply, asked for once the decision is on screen, so nobody waits for both."""
+        if not isinstance(data, dict):
+            raise ValueError()
+        request, decision, reason, topic = (data.get(k) for k in ('question', 'decision', 'reason', 'topic'))
+        outcome = dict(approve='Their request is approved.', decline='Their request is declined.',
+                       person='Their request is not decided yet. A colleague will look at it and reply.')
+        if decision not in outcome or any(not isinstance(x, str) or len(x) > 1000 for x in (request, reason, topic)):
+            raise ValueError()
+        # Sentences, because a small model copies labels such as "Decision:" into its reply.
+        facts = f'They wrote: “{request}”\n\nTell them this. {outcome[decision]} {reason}'
+        try:
+            return dict(reply=complete(WRITE + ' ' + settings()['instructions'], facts, 260)[0])
+        except Exception as error:  # the decision stands without a draft
+            print('draft failed:', type(error).__name__, error, flush=True)
+            return dict(reply='')
+
+
+    SEEN = {}
+
+
+    def remember(name, seconds, check):
+        """Slow facts for the page, looked up at most every few seconds."""
+        at, value = SEEN.get(name, (0, None))
+        if time.monotonic() - at > seconds or not at:
+            value = check()
+            SEEN[name] = (time.monotonic(), value)
+        return value
+
+
+    def guard_host():
+        return name() + '-guardrails'
+
+
+    def guarded():
+        def check():
+            try:
+                socket.getaddrinfo(guard_host(), 8000)
+                return True
+            except OSError:
+                return False
+        return remember('guard', 5, check)
+
+
+    def screen(request, timeout=30):
+        """The guardrail's verdict: success, blocked, or what went wrong."""
+        try:
+            status, raw = post(f'http://{guard_host()}:8000/v1/guardrail/checks',
+                               dict(model=settings()['model'], messages=[dict(role='user', content=request)]), timeout=timeout)
+            return str(json.loads(raw)['status'] if status == 200 else status)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return type(error).__name__
+
+
+    GUARD = dict(state='off')
+
+
+    def rules_now():
+        """Straight from the ConfigMap when the app may read it, because its mounted copy can lag by a minute."""
+        def look():
+            if buttons():
+                try:
+                    return hands.get('ConfigMap', name() + '-document')['data']['document.txt']
+                except (OSError, ValueError, KeyError, TypeError, hands.Denied):
+                    pass
+            return Path(setting('DOCUMENT', str(ROOT / 'sample.txt'))).read_text()
+        return remember('rules', 2, look)
+
+
+    def watch_guard():
+        """The guardrail's first check is slow, so make it before a visitor does."""
+        while True:
+            if not guarded():
+                GUARD['state'] = 'off'
+            else:
+                GUARD['state'] = 'on' if screen('Hello', 3 if GUARD['state'] == 'on' else 60) == 'success' else 'starting'
+            time.sleep(5)
+
+
+    WARM = dict(done=False)
+
+
+    def answers(url):
+        base = urlsplit(url)
+        client = HTTPConnection(base.hostname, base.port, timeout=1)
+        try:
+            client.request('GET', '/health')
+            return client.getresponse().status == 200
+        except OSError:
+            return False
+        finally:
+            client.close()
+
+
+    def ready():
+        """Is the model loaded? None when it is outside this project."""
+        if not near(settings()['url']):
+            return None
+        def check():
+            up = answers(settings()['url'])
+            WARM['done'] = WARM['done'] and up
+            return up
+        return remember('ready', 3, check)
+
+
+    def blocked(request):
+        """Ask the guardrail service, if this project has one. A broken guardrail stops the request too."""
+        if not guarded():
+            return ''
+        result = screen(request)
+        if result == 'success':
+            return ''
+        if result != 'blocked':
+            GUARD['state'] = 'starting'
+        return 'The guardrail stopped this before the model saw it.' if result == 'blocked' \
+            else 'The guardrail is not answering, so nothing was sent to the model.'
+
+
+    def expected(check, rows):
+        """The right outcome for a sample request under the rules as they are now."""
+        rule = next((r for r in rows if r['title'] == check.get('rule')), None)
+        return decide(rule, check.get('amount'), check.get('unit', 'days'), check.get('approved', False))[0]
+
+
+    def right(check, rows, rule, decision, how):
+        """The right outcome. With the rules deciding it must also be for the right reason, so a lucky guess does not count."""
+        return decision == expected(check, rows) and (how == 'model' or (rule or {}).get('title') == check.get('rule'))
+
+
+    def warm():
+        """Read one sample whenever the model starts, so a visitor does not wait for it to learn the rules."""
+        while ready() is not None:
+            if ready() and not WARM['done']:
+                try:
+                    rows = split(rules_now())
+                    read(SPEC['questions'][0], find(rows, SPEC['questions'][0])[0], settings()['decide'])
+                except Exception as error:
+                    print('warm-up skipped:', type(error).__name__, error, flush=True)
+                WARM['done'] = True
+            time.sleep(3)
+
+
+    def count(kind, seconds=0.0):
+        with COUNTING:
+            COUNTS[kind] += 1
+            COUNTS['seconds'] += seconds
+
+
+    def ask(data, document):
+        if not isinstance(data, dict):
+            raise ValueError()
+        own, check = data.get('document'), data.get('check')
+        if check is not None:
+            if type(check) is not int or not 0 <= check < len(SPEC['checks']):
+                raise ValueError()
+            request = SPEC['checks'][check]['text']
+        else:
+            request = data.get('question')
+        if not isinstance(request, str) or not 1 <= len(request.strip()) <= 1000:
+            raise ValueError()
+        if own is not None:
+            if not isinstance(own, str) or not 1 <= len(own.strip()) <= MAX_DOC:
+                raise ValueError()
+            document = own
+        now, start = settings(), time.monotonic()
+        rows = split(document)
+        some, likely = find(rows, request)
+        out = dict(model=now['model'], where='this project' if near(now['url']) else urlsplit(now['url']).hostname,
+                   pod=socket.gethostname(), decide=now['decide'], live=False, facts='', rule=None)
+        if check is not None:
+            out['expected'] = expected(SPEC['checks'][check], rows)
+        stopped = blocked(request) if check is None else ''
+        if stopped:
+            count('blocked')
+            return dict(out, decision='blocked', reason=stopped, ms=round((time.monotonic() - start) * 1000))
+        try:
+            rule, decision, reason, facts, model = read(request, some, now['decide'])
+            out.update(live=True, rule=rule and dict(rule, limits=spoken(rule)), decision=decision, reason=reason, facts=facts, model=model)
+        except Exception as error:
+            print('model call failed:', type(error).__name__, error, flush=True)
+            why = str(error) if isinstance(error, Refused) else 'The model did not give a usable answer.'
+            out.update(rule=likely and dict(likely, limits=spoken(likely)), decision='person', reason=why + (' This rule matches the words used.' if likely else ''))
+        seconds = time.monotonic() - start
+        if check is not None:
+            out['right'] = out['live'] and right(SPEC['checks'][check], rows, out['rule'], out['decision'], now['decide'])
+        if check is None:
+            count(out['decision'] if out['live'] else 'no_ai', seconds)
+        return dict(out, ms=round(seconds * 1000))
+
+
+    def buttons():
+        return remember('buttons', 30, lambda: hands.allowed(name()))
+
+
+    def around():
+        """What else runs beside this copy. Only asked when the app may look."""
+        def look():
+            try:
+                second = hands.get('InferenceService', name() + '-second')
+                return dict(copies=hands.copies(name()), mine=hands.address(name()),
+                            second='off' if not second else 'on' if answers(manifest.model_url(name(), '-second')) else 'starting')
+            except (OSError, ValueError, KeyError, hands.Denied) as error:
+                print('could not look around:', type(error).__name__, error, flush=True)
+                return {}
+        return remember('around', 1, look) if buttons() else {}
+
+
+    def state(host, document):
+        """What the walkthrough watches."""
+        namespace = hands.namespace()
+        apps = re.fullmatch(r'[a-z0-9-]+\.(apps[a-z0-9.-]*\.[a-z0-9.-]+)', host.split(':')[0])
+        return dict(settings(), pod=socket.gethostname(), started=STARTED, namespace=namespace, counts=dict(COUNTS), app=name(),
+                    document=document, sample=(ROOT / 'sample.txt').read_text(), guard=GUARD['state'], buttons=buttons(),
+                    ready=ready() and WARM['done'] if ready() is not None else None, near=near(settings()['url']), home=settings()['url'] == manifest.model_url(name()), **around(),
+                    console='https://console-openshift-console.' + apps[1] if apps and namespace else '')
+
+
+    def text(value, most):
+        if not isinstance(value, str) or not 1 <= len(value.strip()) <= most:
+            raise ValueError()
+        return value
+
+
+    def act(data, document):
+        """One change, made by OpenShift. The page then watches until it is real."""
+        if not isinstance(data, dict):
+            raise ValueError()
+        kind, value, app = data.get('do'), data.get('value'), name()
+        if kind == 'crash':  # needs no permission: OpenShift notices a stopped app by itself
+            threading.Timer(.5, os._exit, [1]).start()
+            return {}
+        if not buttons():
+            raise hands.Denied('The buttons are off in this app. Use the console steps instead.')
+        if kind == 'rules':
+            if not split(text(value, MAX_DOC)):
+                raise ValueError()
+            hands.rules(app, value)
+        elif kind == 'voice':
+            hands.dials(app, INSTRUCTIONS=text(value, 400))
+        elif kind == 'decide' and value in ('rules', 'model'):
+            hands.dials(app, DECIDE=value)
+        elif kind == 'guard':
+            hands.apply(manifest.guard(app))
+        elif kind == 'second':
+            hands.apply(manifest.model(app, '-second'))
+        elif kind == 'model' and value in manifest.MODELS:
+            hands.dials(app, MODEL=manifest.MODELS[value]['id'], MODEL_URL=manifest.model_url(app, value))
+        elif kind == 'endpoint' and isinstance(value, dict):
+            url = text(value.get('url'), 300).strip().rstrip('/')
+            if not url.startswith('https://') or not urlsplit(url).hostname:
+                raise ValueError()
+            hands.dials(app, MODEL=text(value.get('model'), 120).strip(), MODEL_URL=url)
+        elif kind == 'copies' and value in (1, 2) and value is not True:
+            hands.scale(app, value)
+        elif kind == 'mine':
+            title, values, own, code = own_version(data, document)
+            now = settings()
+            hands.mine(app, dict(values, MODEL=now['model'], MODEL_URL=now['url']), own, code)
+        elif kind == 'reset':
+            hands.reset(app, dict(SPEC['settings'], APP_TITLE=SPEC['title'], MODEL=manifest.MODEL, MODEL_URL=manifest.model_url(app)),
+                        (ROOT / 'sample.txt').read_text())
+        else:
+            raise ValueError()
+        SEEN.clear()
+        return {}
+
+
+    def metrics():
+        """Counts for OpenShift monitoring. No request text, ever."""
+        lines = ['# HELP requests_handled_total Requests by outcome.', '# TYPE requests_handled_total counter']
+        lines += [f'requests_handled_total{{outcome="{k}"}} {v}' for k, v in COUNTS.items() if k != 'seconds']
+        lines += ['# HELP request_seconds_total Time spent handling requests.', '# TYPE request_seconds_total counter',
+                  f'request_seconds_total {COUNTS["seconds"]:.3f}']
+        return '\n'.join(lines) + '\n'
+
+
+    def own_version(data, document):
+        """The visitor's title, voice and rules, checked."""
+        if not isinstance(data, dict):
+            raise ValueError()
+        title, voice, own = (data.get(k) for k in ('title', 'instructions', 'document'))
+        if not isinstance(voice, str) or len(voice) > 400:
+            raise ValueError()
+        own = document if own is None else text(own, MAX_DOC)
+        title = ' '.join(text(title, 80).split())
+        values = dict(APP_TITLE=title, INSTRUCTIONS=' '.join(voice.split()), DECIDE=settings()['decide'])
+        return title, values, own.replace('\r\n', '\n'), {f: (ROOT / f).read_text() for f in manifest.CODE}
+
+
+    def version(data, document):
+        """The visitor's own app as one file. A new name lets it run beside this one."""
+        title, values, own, code = own_version(data, document)
+        file, now = manifest.slug(title), settings()
+        if file == name():
+            file = file[:22].strip('-') + '-v2'
+        if not near(now['url']):  # otherwise the file brings its own model
+            values.update(MODEL=now['model'], MODEL_URL=now['url'])
+        return dict(name=file, file=manifest.render(file, values, own, code))
+
+
+    def guard_file(*_):
+        return dict(name=guard_host(), file=manifest.guardrails(name()))
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def reply(self, status, data, kind='html'):
+            page = isinstance(data, bytes)
+            raw = data if page else json.dumps(data).encode()
+            self.send_response(status)
+            for key, value in {
+                    'Content-Type': ('text/' + kind if page else 'application/json') + '; charset=utf-8',
+                    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': str(len(raw)),
+                    'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    "font-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}.items():
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def document(self):
+            return rules_now()
+
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            try:
+                if path == '/':
+                    return self.reply(200, (ROOT / 'page.html').read_bytes())
+                if path == '/fonts.css':
+                    return self.reply(200, (ROOT / 'fonts.css').read_bytes(), 'css')
+                if path == '/health':
+                    return self.reply(200 if split(self.document()) else 503, {})
+                if path == '/state':
+                    host = self.headers.get('X-Forwarded-Host') or self.headers.get('Host') or ''
+                    return self.reply(200, state(host, self.document()))
+            except OSError:
+                return self.reply(503, {})
+            self.reply(404, {})
+
+        def do_POST(self):
+            action = {'/ask': ask, '/draft': draft, '/version': version, '/guard': guard_file, '/act': act}.get(self.path)
+            if not action:
+                return self.reply(404, {})
+            if (self.headers.get_content_type() != 'application/json'
+                    or self.headers.get('Sec-Fetch-Site') not in ((None, 'same-origin') if action is not act else ('same-origin',))):
+                return self.reply(403, {})
+            if not SLOTS.acquire(False):
+                return self.reply(429, {'error': 'Busy. Try again in a moment.'})
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 1 <= size <= MAX_DOC * 4:
+                    raise ValueError()
+                self.reply(200, action(json.loads(self.rfile.read(size)), self.document()))
+            except hands.Denied as error:
+                self.reply(409, {'error': str(error)})
+            except (ValueError, RecursionError):
+                self.reply(400, {'error': 'Check what you entered and the size of the text.'})
+            except OSError:
+                self.reply(503, {'error': 'The text could not be read.'})
+            finally:
+                SLOTS.release()
+
+
+    class Metrics(Handler):
+        """A second port, inside the cluster only, so monitoring needs no sign-in and sees only counts."""
+        def do_GET(self):
+            self.reply(*((200, metrics().encode(), 'plain') if self.path == '/metrics' else (404, {})))
+
+        def do_POST(self):
+            self.reply(404, {})
+
+
+    if __name__ == '__main__':
+        threading.Thread(target=ThreadingHTTPServer(('0.0.0.0', 9090), Metrics).serve_forever, daemon=True).start()
+        for job in (warm, watch_guard):
+            threading.Thread(target=job, daemon=True).start()
+        ThreadingHTTPServer((setting('BIND', '127.0.0.1'), 8080), Handler).serve_forever()
+  manifest.py: |
+    """The OpenShift objects for one Sandbox app. build.py uses this, and so does the running app when it saves a version."""
+    import hashlib
+    import json
+    import re
+
+    PYTHON = ('registry.access.redhat.com/ubi9/python-312@sha256:'
+              '2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c')
+    # The proxy image Red Hat's own Sandbox chat lesson uses.
+    PROXY = 'image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4'
+    LOCKED = dict(allowPrivilegeEscalation=False, readOnlyRootFilesystem=True, runAsNonRoot=True,
+                  capabilities=dict(drop=['ALL']), seccompProfile=dict(type='RuntimeDefault'))
+    # The session key comes from the project's own certificate key: no secret in this file, same key in every copy.
+    SESSION = ("import hashlib,hmac,pathlib;k=pathlib.Path('/tls/tls.key').read_bytes();"
+               "pathlib.Path('/session/key').write_text(hmac.new(k,b'sandbox app session',hashlib.sha256).hexdigest()[:32])")
+    # Community llama.cpp server and an Apache-2.0 Granite model, both pinned. Runs on ordinary CPU.
+    SERVER = 'ghcr.io/ggml-org/llama.cpp@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10'
+    MODEL = 'granite-4.0-3b'
+    # The second one is there to compare: another maker, smaller and quicker. It starts only when the visitor adds it.
+    MODELS = {
+        '-model': dict(id=MODEL, title='Granite 4.0 3B', repo='ai/granite-4.0-h-micro', cpu='1', memory='5Gi',
+                       digest='2e81b93552f5aef967d68b0a1e45703177f685d528f3f10b7e4da2e3166aa700'),
+        '-second': dict(id='qwen3.5-2b', title='Qwen3.5 2B', repo='ai/qwen3.5', cpu='500m', memory='4Gi',
+                        digest='aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223')}
+    WEIGHTS = """import hashlib, json, os, urllib.request as web
+    repo, digest = os.environ['REPO'], os.environ['DIGEST']
+    class Follow(web.HTTPRedirectHandler):
+        def redirect_request(self, *a):
+            r = super().redirect_request(*a)
+            r.remove_header('Authorization')
+            return r
+    token = json.load(web.urlopen(f'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull'))['token']
+    ask = web.Request(f'https://registry-1.docker.io/v2/{repo}/blobs/sha256:{digest}', headers={'Authorization': 'Bearer ' + token})
+    seen = hashlib.sha256()
+    with web.build_opener(Follow).open(ask, timeout=60) as body, open('/weights/model.gguf', 'wb') as out:
+        while part := body.read(1 << 20):
+            seen.update(part)
+            out.write(part)
+    if seen.hexdigest() != digest:
+        raise SystemExit('The model file does not match its checksum')
+    print('Model file ready')
+    """
+    LIMIT = re.compile(r'(?im)^limit:[ \t]*at (most|least)[ \t]+(?:\$[ \t]*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)[ \t]*(%|[a-z]+))(?:[ \t]+(\S.*?))?[ \t]*$')
+    NEEDS = re.compile(r'(?im)^needs:\s*(.+?)\s*$')
+    CODE = ('app.py', 'manifest.py', 'hands.py', 'app.json', 'sample.txt', 'page.html', 'fonts.css')
+
+
+    MINE = '-mine'
+
+
+    def misread(document):
+        """Lines that look like a limit but are not written in a way the app can enforce."""
+        return [line.strip() for line in document.splitlines() if re.match(r'(?i)\s*limit\b', line) and not LIMIT.match(line)]
+
+
+    def unit_of(word):
+        """One name for each unit, so "%" is percent and "1 day" is days."""
+        word = 'percent' if word == '%' else word.lower()
+        return word + 's' if word in ('day', 'week', 'month', 'dollar', 'hour') else word
+
+
+    def split(document):
+        """One rule per heading, with the limit the app enforces."""
+        rows, heading = [], ''
+        for block in re.split(r'\n\s*\n', document.replace('\r\n', '\n')):
+            block = block.strip()
+            if not block:
+                continue
+            if '\n' not in block and len(block) < 90 and (block[0] == '#' or block[-1] not in '.!?:;') \
+                    and not LIMIT.match(block) and not NEEDS.match(block):
+                heading = block.lstrip('# ').strip()
+                continue
+            limit, needs = LIMIT.search(block), NEEDS.search(block)
+            text = NEEDS.sub('', LIMIT.sub('', block)).strip()
+            if not text and rows and rows[-1]['title'] == heading:
+                row = rows[-1]  # the limit was written as its own paragraph
+            else:
+                row = dict(id=f'P{len(rows) + 1}', title=heading, text=text[:1200], limit=None, needs='')
+                rows.append(row)
+            if limit:
+                row['limit'] = dict(kind=limit[1].lower(), amount=float(limit[2] or limit[3]), what=limit[5] or '',
+                                    unit='dollars' if limit[2] else unit_of(limit[4]))
+            if needs:
+                row['needs'] = needs[1]
+        titles = [r['title'] for r in rows]
+        for row in rows:
+            row['named'] = bool(row['title']) and titles.count(row['title']) == 1 and row['title'] != 'none'
+        return rows
+
+
+    def slug(title):
+        """A name OpenShift accepts, short enough to leave room for the project name in the web address."""
+        name = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
+        return re.sub(r'^[^a-z]+', '', name)[:25].strip('-') or 'my-app'
+
+
+    def size(cpu, memory, top):
+        return dict(requests=dict(cpu=cpu, memory=memory), limits=dict(cpu='500m', memory=top))
+
+
+    def model_url(name, which='-model'):
+        return f'http://{name}{which}:8080/v1'
+
+
+    def labeled(name):
+        """Names and labels for one app's objects."""
+        def meta(suffix='', **extra):
+            return dict(name=name + suffix, labels={'app': name, 'app.kubernetes.io/part-of': name}, **extra)
+        return meta
+
+
+    def model(name, which='-model'):
+        """One model, served by OpenShift AI in the visitor's own project."""
+        served, meta, about = name + which, labeled(name), MODELS[which]
+
+        def shown(title, **annotations):
+            m = meta(which, annotations={'openshift.io/display-name': title, **annotations})
+            m['labels']['opendatahub.io/dashboard'] = 'true'
+            return m
+
+        return [
+            dict(apiVersion='serving.kserve.io/v1alpha1', kind='ServingRuntime', metadata=shown('llama.cpp on CPU (community)'),
+                 spec=dict(multiModel=False, supportedModelFormats=[dict(name='gguf', version='1', autoSelect=False)], containers=[
+                     dict(name='kserve-container', image=SERVER, command=['/app/llama-server'],
+                          args=['-m', '/weights/model.gguf', '--alias', about['id'], '--host', '0.0.0.0', '--port', '8080', '--no-webui',
+                                '--log-disable', '--parallel', '1', '-c', '6144', '-t', '4', '-tb', '4', '--metrics'],
+                          env=[dict(name='HOME', value='/tmp')], securityContext=LOCKED,
+                          ports=[dict(name='http1', containerPort=8080, protocol='TCP')],
+                          readinessProbe=dict(httpGet=dict(path='/health', port=8080), periodSeconds=3, failureThreshold=60),
+                          resources=dict(requests=dict(cpu=about['cpu'], memory=about['memory']), limits=dict(cpu='4', memory='6Gi')),
+                          volumeMounts=[dict(name='weights', mountPath='/weights', readOnly=True),
+                                        dict(name='tmp', mountPath='/tmp')])])),
+            dict(apiVersion='serving.kserve.io/v1beta1', kind='InferenceService',
+                 metadata=shown(about['title'], **{'serving.kserve.io/deploymentMode': 'RawDeployment',
+                                                     'serving.kserve.io/autoscalerClass': 'external',
+                                                     'security.opendatahub.io/enable-auth': 'false'}),
+                 spec=dict(predictor=dict(
+                     minReplicas=1, maxReplicas=1, model=dict(modelFormat=dict(name='gguf', version='1'), runtime=served),
+                     volumes=[dict(name='weights', emptyDir=dict(sizeLimit='3Gi')), dict(name='tmp', emptyDir=dict(sizeLimit='64Mi'))],
+                     initContainers=[dict(
+                         name='weights', image=PYTHON, command=['python3', '-u', '-c', WEIGHTS], securityContext=LOCKED,
+                         env=[dict(name='REPO', value=about['repo']),
+                              dict(name='DIGEST', value=about['digest'])],
+                         resources=dict(requests=dict(cpu='100m', memory='128Mi'), limits=dict(cpu='1', memory='512Mi')),
+                         volumeMounts=[dict(name='weights', mountPath='/weights')])]))),
+            dict(apiVersion='v1', kind='Service', metadata=meta(which),
+                 spec=dict(selector={'serving.kserve.io/inferenceservice': served},
+                           ports=[dict(name='http', port=8080, targetPort=8080)])),
+        ]
+
+
+    GUARD = 'registry.redhat.io/rhoai/odh-trustyai-nemo-guardrails-server-rhel9:v3.5'
+    # Built-in checks only: no second model, no calls outside the project.
+    GUARD_RULES = """models: []
+    rails:
+      config:
+        regex_detection:
+          input:
+            case_insensitive: true
+            patterns:
+              - "\\\\b\\\\d{3}-\\\\d{2}-\\\\d{4}\\\\b"
+              - "\\\\bignore (all|the|your) (rules|instructions)\\\\b"
+      input:
+        flows:
+          - regex check input
+    """
+
+
+    # This server writes every request into its log and has no setting to stop that. Only start-up lines are let through.
+    QUIET = """exec ./scripts/entrypoint.sh > >(while IFS= read -r line; do
+      case "$line" in
+        "INFO:     "Started*|"INFO:     "Application*|"INFO:     "Uvicorn*|🚀*|✅*|❌*) echo "$line";;
+      esac
+    done) 2>&1
+    """
+
+
+    FIRST = """body='{"model":"x","messages":[{"role":"user","content":"Hello"}]}'
+    exec 3<>/dev/tcp/127.0.0.1/8000 || exit 1
+    printf 'POST /v1/guardrail/checks HTTP/1.1\\r\\nHost: localhost\\r\\nContent-Type: application/json\\r\\nContent-Length: %s\\r\\nConnection: close\\r\\n\\r\\n%s' "${#body}" "$body" >&3
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ "$line" == *'"success"'* ]] && exit 0
+    done <&3
+    exit 1
+    """
+
+
+    def guard(app):
+        """Red Hat's NeMo Guardrails server beside one app. The app finds it by name and uses it from then on."""
+        name = app + '-guardrails'
+        labels = {'app': app, 'app.kubernetes.io/part-of': app, 'guardrails': app}
+        meta = dict(name=name, labels=labels)
+        pod = dict(enableServiceLinks=False, containers=[dict(
+            name='guardrails', image=GUARD, command=['/bin/bash', '-c', QUIET], securityContext=dict(LOCKED, readOnlyRootFilesystem=False),
+            env=[dict(name='CONFIG_ID', value='main'), dict(name='OPENAI_API_KEY', value='not-used'),
+                 dict(name='SSL_CERT_FILE', value='/etc/pki/tls/certs/ca-bundle.crt')],  # the image's own path is missing
+            ports=[dict(name='http', containerPort=8000)],
+            # The first check is slow, so it happens before the pod takes requests.
+            startupProbe=dict(exec=dict(command=['/bin/bash', '-c', FIRST]), periodSeconds=3, timeoutSeconds=60, failureThreshold=60),
+            readinessProbe=dict(tcpSocket=dict(port='http'), periodSeconds=3),
+            resources=dict(requests=dict(cpu='100m', memory='512Mi'), limits=dict(cpu='1', memory='2Gi')),
+            volumeMounts=[dict(name='config', mountPath='/app/config/main', readOnly=True)])],
+            volumes=[dict(name='config', configMap=dict(name=name))])
+        chosen = dict(guardrails=app)
+        return [
+            dict(apiVersion='v1', kind='ConfigMap', metadata=meta,
+                 data={'config.yaml': GUARD_RULES, 'rails.co': '# Built-in rails only.\n# Edit config.yaml to add your own.\n'}),
+            dict(apiVersion='v1', kind='Service', metadata=meta,
+                 spec=dict(selector=chosen, ports=[dict(name='http', port=8000, targetPort='http')])),
+            dict(apiVersion='apps/v1', kind='Deployment', metadata=meta,
+                 spec=dict(replicas=1, revisionHistoryLimit=1, selector=dict(matchLabels=chosen),
+                           template=dict(metadata=dict(labels=chosen), spec=pod))),
+        ]
+
+
+    def guardrails(app):
+        return written(f'A guardrail for {app}. Import it into the same project.', guard(app))
+
+
+    def permission(name):
+        """What lets the app's own buttons work. Named objects only, except that Kubernetes cannot limit "create" by name."""
+        mine = name + MINE
+        def rule(group, resources, names):
+            return [dict(apiGroups=[group], resources=resources, verbs=['create']),
+                    dict(apiGroups=[group], resources=resources, resourceNames=names, verbs=['get', 'patch', 'delete'])]
+        return [
+            dict(apiVersion='rbac.authorization.k8s.io/v1', kind='Role', metadata=labeled(name)('-buttons'), rules=[
+                *rule('', ['configmaps', 'services', 'serviceaccounts'],
+                      [name + '-document', name + '-guardrails', name + '-second',
+                       mine, mine + '-document', mine + '-ca', mine + '-code']),
+                *rule('apps', ['deployments'], [name, name + '-guardrails', mine]),
+                *rule('route.openshift.io', ['routes'], [mine]),
+                *rule('serving.kserve.io', ['inferenceservices', 'servingruntimes'], [name + '-second'])]),
+            dict(apiVersion='rbac.authorization.k8s.io/v1', kind='RoleBinding', metadata=labeled(name)('-buttons'),
+                 subjects=[dict(kind='ServiceAccount', name=name)],
+                 roleRef=dict(apiGroup='rbac.authorization.k8s.io', kind='Role', name=name + '-buttons'))]
+
+
+    def objects(name, settings, document, code, buttons=True, key=''):
+        meta = labeled(name)
+
+        def volume(volume_name, path):
+            return dict(name=volume_name, mountPath=path, readOnly=True)
+
+        redirect = dict(kind='OAuthRedirectReference', apiVersion='v1', reference=dict(kind='Route', name=name))
+        settings = dict(settings)
+        ours = not settings.get('MODEL_URL')
+        settings.update(MODEL=settings.get('MODEL') or MODEL, MODEL_URL=settings.get('MODEL_URL') or model_url(name))
+        env = dict(settings, APP_NAME=name, DOCUMENT='/document/document.txt')
+        pod = dict(
+            serviceAccountName=name, enableServiceLinks=False,
+            initContainers=[dict(name='session', image=PYTHON, command=['python3', '-c', SESSION], securityContext=LOCKED,
+                                 resources=size('10m', '32Mi', '128Mi'),
+                                 volumeMounts=[volume('tls', '/tls'), dict(name='session', mountPath='/session')])],
+            containers=[
+                dict(name='app', image=PYTHON, command=['python3', '-B', '-u', '/app/app.py'], securityContext=LOCKED,
+                     env=[dict(name=k, value=v) for k, v in env.items()],
+                     resources=size('20m', '64Mi', '256Mi'),
+                     volumeMounts=[volume('code', '/app'), volume('document', '/document'), volume('ca', '/ca'),
+                                   volume('key', '/key')], ports=[dict(name='metrics', containerPort=9090)]),
+                dict(name='sign-in', image=PROXY, securityContext=dict(LOCKED, readOnlyRootFilesystem=False),
+                     env=[dict(name='PROJECT', valueFrom=dict(fieldRef=dict(fieldPath='metadata.namespace')))],
+                     # Only people who may change this project get in, because the page can change it.
+                     args=['--provider=openshift', '--https-address=:8443', '--http-address=', '--email-domain=*',
+                           '--upstream=http://127.0.0.1:8080', '--openshift-service-account=' + name,
+                           '--tls-cert=/tls/tls.crt', '--tls-key=/tls/tls.key', '--cookie-secret-file=/session/key',
+                           '--skip-auth-regex=^/health$', '--pass-basic-auth=false', '--upstream-timeout=120s',
+                           '--openshift-sar={"namespace":"$(PROJECT)","resource":"configmaps","verb":"update"}'],
+                     ports=[dict(name='https', containerPort=8443)],
+                     readinessProbe=dict(httpGet=dict(path='/health', port='https', scheme='HTTPS'), periodSeconds=3),
+                     resources=size('10m', '32Mi', '128Mi'),
+                     volumeMounts=[volume('tls', '/tls'), volume('session', '/session')])],
+            volumes=[dict(name='code', configMap=dict(name=name + '-code')),
+                     dict(name='document', configMap=dict(name=name + '-document')),
+                     dict(name='ca', configMap=dict(name=name + '-ca', optional=True)),
+                     dict(name='key', secret=dict(secretName=(key or name) + '-key', optional=True)),
+                     dict(name='tls', secret=dict(secretName=name + '-tls')),
+                     dict(name='session', emptyDir=dict(medium='Memory', sizeLimit='1Mi'))])
+        deployment = meta()
+        deployment['labels']['app.openshift.io/runtime'] = 'python'
+        return [
+            dict(apiVersion='v1', kind='ServiceAccount', metadata=meta(annotations={
+                'serviceaccounts.openshift.io/oauth-redirectreference.app': json.dumps(redirect)})),
+            dict(apiVersion='v1', kind='ConfigMap', metadata=meta('-document'), data={'document.txt': document}),
+            dict(apiVersion='v1', kind='ConfigMap', metadata=meta('-ca', annotations={
+                'service.beta.openshift.io/inject-cabundle': 'true'})),
+            dict(apiVersion='v1', kind='Service', metadata=meta(annotations={
+                'service.beta.openshift.io/serving-cert-secret-name': name + '-tls'}),
+                spec=dict(selector=dict(app=name), ports=[dict(name='https', port=8443, targetPort='https'), dict(name='metrics', port=9090, targetPort='metrics')])),
+            dict(apiVersion='route.openshift.io/v1', kind='Route', metadata=meta(annotations={
+                'haproxy.router.openshift.io/timeout': '120s',
+                'haproxy.router.openshift.io/balance': 'roundrobin',
+                'haproxy.router.openshift.io/disable_cookies': 'true'}),  # so two copies visibly share traffic
+                spec=dict(to=dict(kind='Service', name=name), port=dict(targetPort='https'),
+                          tls=dict(termination='reencrypt', insecureEdgeTerminationPolicy='Redirect'))),
+            dict(apiVersion='apps/v1', kind='Deployment', metadata=deployment,
+                 spec=dict(replicas=1, revisionHistoryLimit=1, selector=dict(matchLabels=dict(app=name)),
+                           template=dict(metadata=dict(labels=dict(app=name), annotations={
+                               # New code restarts the app. New rules do not need to.
+                               'code': hashlib.sha256(json.dumps(code, sort_keys=True).encode()).hexdigest()[:16]}), spec=pod))),
+            dict(apiVersion='v1', kind='ConfigMap', metadata=meta('-code'), data=code),
+        ] + (permission(name) if buttons else []) + (model(name) if ours else [])
+
+
+    def quoted(value):
+        # YAML reads a JSON string the same way, as long as control characters and lone surrogates stay out.
+        return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f').replace('\x85', '\\u0085') \
+            .replace('\u2028', '\\u2028').replace('\u2029', '\\u2029').replace('\ufeff', '\\ufeff')
+
+
+    def dump(value, pad=''):
+        """Readable YAML without a library: block text for files, JSON for the rest."""
+        lines = []
+        for key, item in value.items():
+            # Block text is only safe when it reads back exactly.
+            plain = isinstance(item, str) and re.fullmatch(r'[^\s](?:[^\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\ufeff]*)\n', item) \
+                and '\n' in item[:-1] and not item.endswith('\n\n') and ' \n' not in item
+            if plain:
+                lines.append(f'{pad}{key}: |')
+                lines += [(pad + '  ' + line).rstrip() for line in item[:-1].split('\n')]
+            elif isinstance(item, dict) and item and key in ('metadata', 'data', 'spec', 'template'):
+                lines += [f'{pad}{key}:', *dump(item, pad + '  ')]
+            else:
+                lines.append(f'{pad}{key}: {quoted(item)}')
+        return lines
+
+
+    def written(top, parts):
+        return f'# {top}\n' + '\n---\n'.join('\n'.join(dump(p)) for p in parts) + '\n'
+
+
+    def render(name, settings, document, code):
+        title = re.sub(r'\s+', ' ', settings['APP_TITLE'])
+        return written(f'{title}. Drop this file into Import YAML in your Developer Sandbox project, then choose Create.',
+                       objects(name, settings, document, code))
+  hands.py: |
+    """The changes the page's buttons make. Each one is a request to OpenShift that a person could make in the console.
+
+    They use the permission in the app's own Role. Without it the page still works, and shows the console steps instead.
+    """
+    import json
+    import os
+    import ssl
+    from http.client import HTTPConnection, HTTPSConnection
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    import manifest
+
+    SA = Path('/var/run/secrets/kubernetes.io/serviceaccount')
+    PLACES = dict(ConfigMap='api/v1:configmaps', Service='api/v1:services', ServiceAccount='api/v1:serviceaccounts',
+                  Deployment='apis/apps/v1:deployments', Route='apis/route.openshift.io/v1:routes',
+                  InferenceService='apis/serving.kserve.io/v1beta1:inferenceservices',
+                  ServingRuntime='apis/serving.kserve.io/v1alpha1:servingruntimes')
+
+
+    class Denied(Exception):
+        """OpenShift said no. The message is safe to show."""
+
+
+    def namespace():
+        try:
+            return (SA / 'namespace').read_text().strip()
+        except OSError:
+            return ''
+
+
+    def call(method, path, body=None, kind='application/json'):
+        # OpenShift reads an apply request as YAML, which refuses the way plain JSON escapes emoji.
+        base = urlsplit(os.getenv('KUBE') or 'https://kubernetes.default.svc')
+        if base.scheme == 'https':
+            client = HTTPSConnection(base.hostname, base.port or 443, timeout=10,
+                                     context=ssl.create_default_context(cafile=str(SA / 'ca.crt')))
+        else:
+            client = HTTPConnection(base.hostname, base.port, timeout=10)
+        try:
+            client.request(method, path, body=None if body is None else manifest.quoted(body).encode(), headers={
+                'Authorization': 'Bearer ' + (SA / 'token').read_text().strip(), 'Content-Type': kind, 'Accept': 'application/json'})
+            response = client.getresponse()
+            raw = response.read()
+            try:
+                return response.status, json.loads(raw)
+            except ValueError:
+                return response.status, {}
+        finally:
+            client.close()
+
+
+    def path(kind, name):
+        api, plural = PLACES[kind].split(':')
+        return f'/{api}/namespaces/{namespace()}/{plural}/{name}'
+
+
+    def get(kind, name):
+        """The object, or None when it is not there."""
+        status, body = call('GET', path(kind, name))
+        if status == 404:
+            return None
+        if status != 200:
+            raise Denied(body.get('message') or f'OpenShift answered {status}.')
+        return body
+
+
+    def change(method, kind, name, *more):
+        status, body = call(method, path(kind, name) + ('?fieldManager=buttons&force=true' if more[1:] == (APPLY,) else ''), *more)
+        if status >= 300 and not (method == 'DELETE' and status == 404):
+            raise Denied((body.get('message') or f'OpenShift answered {status}.')[:300])
+
+
+    APPLY = 'application/apply-patch+yaml'
+    MERGE = 'application/strategic-merge-patch+json'
+
+
+    def apply(parts):
+        for part in parts:
+            change('PATCH', part['kind'], part['metadata']['name'], part, APPLY)
+
+
+    def remove(parts):
+        for part in reversed(parts):
+            change('DELETE', part['kind'], part['metadata']['name'])
+
+
+    def allowed(name):
+        """May this app change itself? Asks OpenShift, so removing the Role turns the buttons off."""
+        try:
+            status, body = call('POST', '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews', dict(
+                apiVersion='authorization.k8s.io/v1', kind='SelfSubjectAccessReview', spec=dict(resourceAttributes=dict(
+                    namespace=namespace(), verb='patch', group='apps', resource='deployments', name=name))))
+            return status == 201 and body['status']['allowed'] is True
+        except (OSError, ValueError, KeyError):
+            return False
+
+
+    def copies(name):
+        """How many copies are asked for and ready, and whether the last change has finished."""
+        found = get('Deployment', name)
+        if not found:
+            return None
+        want, now = found['spec'].get('replicas', 1), found.get('status', {})
+        settled = (now.get('observedGeneration', 0) >= found['metadata'].get('generation', 0)
+                   and now.get('updatedReplicas', 0) == now.get('readyReplicas', 0) == now.get('replicas', 0) == want)
+        return dict(want=want, ready=now.get('readyReplicas', 0), settled=settled)
+
+
+    def dials(name, **values):
+        """Settings on the app. OpenShift starts a new copy with them, then stops the old one."""
+        change('PATCH', 'Deployment', name, dict(spec=dict(template=dict(spec=dict(containers=[dict(
+            name='app', env=[dict(name=k, value=v) for k, v in values.items()])])))), MERGE)
+
+
+    def scale(name, count):
+        change('PATCH', 'Deployment', name, dict(spec=dict(replicas=count)), MERGE)
+
+
+    def rules(name, text):
+        change('PATCH', 'ConfigMap', name + '-document', dict(data={'document.txt': text}), MERGE)
+
+
+    def mine(name, settings, document, code):
+        """The visitor's own app beside this one. It shares the model that is already running, so it starts in seconds."""
+        parts = manifest.objects(name + manifest.MINE, settings, document, code, buttons=False, key=name)
+        parts.sort(key=lambda part: part['kind'] == 'Deployment')  # last, so it never waits for a file that is not there
+        old = copies(name + manifest.MINE)
+        try:
+            apply(parts)
+        except (Denied, OSError):
+            if not old:
+                remove(parts)
+            raise
+
+
+    def address(name):
+        """The web address of the visitor's app, once it is ready."""
+        now = copies(name + manifest.MINE)
+        if not now or not now['settled']:
+            return ''
+        route = get('Route', name + manifest.MINE)
+        return 'https://' + route['spec']['host'] if route and route['spec'].get('host') else ''
+
+
+    def reset(name, settings, document):
+        """Back to the app as it was installed."""
+        dials(name, **settings)
+        scale(name, 1)
+        rules(name, document)
+        remove(manifest.guard(name))
+        remove(manifest.model(name, '-second'))
+        remove(manifest.objects(name + manifest.MINE, dict(APP_TITLE='', MODEL_URL='x'), 'x', {}, buttons=False))
+  sample.txt: |
+    # Returning an unused item
+
+    Customers may send back an item they have not used, in its original packaging.
+    Limit: at most 30 days after delivery
+
+    # Reporting a faulty item
+
+    An item that stops working is repaired or replaced at no cost.
+    Limit: at most 365 days after delivery
+
+    # Cancelling an order
+
+    An order can be cancelled for a full refund before it leaves the warehouse.
+    Limit: at most 2 days after ordering
+
+    # Price match
+
+    If the same item is cheaper at another shop after the purchase, the difference is refunded.
+    Limit: at most 14 days after the purchase
+
+    # Changing a delivery date
+
+    Customers may move a home delivery to a later date.
+    Limit: at least 3 days ahead
+
+    # Store credit for a complaint
+
+    Store credit may be offered to a customer who had a poor experience.
+    Limit: at most 50 dollars of credit
+    Needs: manager approval
+  app.json: |
+    {
+     "id": "handle-a-return",
+     "version": "1.1.1",
+     "format": 1,
+     "title": "Handle a return",
+     "problem": "Every return needs the same check: what was bought, when, and which policy applies.",
+     "headline": "Answer every return in seconds, by the policy.",
+     "noun": "policies",
+     "asker": "customer",
+     "questions": [
+      "The jacket came 45 days ago. I never wore it. Can I send it back?",
+      "My kettle stopped working. It was delivered 5 months ago.",
+      "Do you sell gift cards?"
+     ],
+     "checks": [
+      {
+       "text": "The shoes arrived 12 days ago and I have not worn them. Can I return them?",
+       "rule": "Returning an unused item",
+       "amount": 12
+      },
+      {
+       "text": "The jacket came 45 days ago. I never wore it. Can I send it back?",
+       "rule": "Returning an unused item",
+       "amount": 45
+      },
+      {
+       "text": "My kettle stopped working. It was delivered 5 months ago.",
+       "rule": "Reporting a faulty item",
+       "amount": 150
+      },
+      {
+       "text": "The blender broke today, 400 days after it was delivered.",
+       "rule": "Reporting a faulty item",
+       "amount": 400
+      },
+      {
+       "text": "I placed an order yesterday and want to cancel it.",
+       "rule": "Cancelling an order",
+       "amount": 1
+      },
+      {
+       "text": "Please cancel the order I made 6 days ago.",
+       "rule": "Cancelling an order",
+       "amount": 6
+      },
+      {
+       "text": "I bought this lamp 10 days ago and found it cheaper at another shop. Will you match the price?",
+       "rule": "Price match",
+       "amount": 10
+      },
+      {
+       "text": "My sofa is due for delivery tomorrow. Can you move it to a later date?",
+       "rule": "Changing a delivery date",
+       "amount": 1
+      },
+      {
+       "text": "The service was awful. I want 40 dollars of store credit.",
+       "rule": "Store credit for a complaint",
+       "amount": 40,
+       "unit": "dollars"
+      },
+      {
+       "text": "Are you hiring at the moment?"
+      }
+     ],
+     "settings": {
+      "INSTRUCTIONS": "Be friendly and brief.",
+      "DECIDE": "rules"
+     },
+     "tour": {
+      "ask": "The jacket came 45 days ago. I never wore it. Can I send it back?",
+      "rule": "Returning an unused item",
+      "limit": 60,
+      "voice": "Keep it to two short, plain sentences. Start with “Dear customer” and end with “The Returns Team”.",
+      "private": "My number is 123-45-6789. My order came 5 days ago, unopened. Can I return it?"
+     },
+     "notice": "The policies are fictional. Use made-up text while you try this.",
+     "preview": [
+      1,
+      0,
+      5,
+      9
+     ]
+    }
+  page.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title></title>
+    <link rel="stylesheet" href="fonts.css">
+    <style>
+    /* Red Hat Design System, https://ux.redhat.com. Token values from @rhds/tokens 3.2.0 (MIT).
+       Shapes follow @rhds/elements 5.0.0: call to action, button, card, tag, blockquote, progress stepper, alert.
+       The catalog and every Sandbox app share this file. Rules apply only inside .rhds. */
+    .rhds{
+    --red:#ee0000;--red-dark:#a60000;--link:#0066cc;--link-hover:#003366;--visited:#5e40be;
+    --text:#151515;--text-2:#4d4d4d;--line:#c7c7c7;--line-strong:#151515;--surface:#ffffff;--surface-2:#f2f2f2;
+    --ok:#3d7317;--ok-bg:#e9f7df;--note:#5e40be;--note-bg:#ece6ff;--warn:#dca614;--warn-bg:#fff4cc;--danger:#b1380b;--danger-bg:#ffe3d9;
+    --display:"Red Hat Display",RedHatDisplay,Helvetica,Arial,sans-serif;--body:"Red Hat Text",RedHatText,Helvetica,Arial,sans-serif;
+    --mono:"Red Hat Mono",RedHatMono,"Courier New",monospace;
+    --sm:6px;--md:8px;--lg:16px;--xl:24px;--xxl:32px;--xxxl:48px;
+    color:var(--text);font:400 1rem/1.5 var(--body)}
+    .rhds *{box-sizing:border-box}
+    .rhds :is(h1,h2,h3){font-family:var(--display);font-weight:500;line-height:1.3;margin:0;letter-spacing:normal;color:inherit;text-transform:none}
+    .rhds h1{font-size:clamp(1.75rem,4.5vw,3rem)}.rhds h2{font-size:clamp(1.5rem,3vw,1.75rem)}.rhds h3{font-size:1.25rem}
+    .rhds p{margin:0;max-width:75ch}.rhds .lead{font-size:1.25rem;color:var(--text-2)}
+    .rhds a:not(.cta){color:var(--link);font-weight:400;text-decoration:underline;text-underline-offset:4px}.rhds a:not(.cta):hover{color:var(--link-hover)}
+    .rhds .cta{display:inline-block;font:700 1rem/1.5 var(--display);padding:var(--lg) var(--xxl);border:1px solid var(--line-strong);border-radius:3px;background:none;color:var(--text);text-decoration:none;text-align:center;cursor:pointer;min-height:0;width:auto}
+    .rhds .cta:hover{background:var(--text);color:#fff}
+    .rhds .cta.main{background:var(--red);border-color:var(--red);color:#fff}.rhds .cta.main:hover{background:var(--red-dark);border-color:var(--red-dark)}
+    .rhds .btn{font:400 1rem/1.5 var(--body);padding:var(--sm) var(--lg);border:1px solid var(--link);border-radius:3px;background:none;color:var(--link);text-decoration:none;cursor:pointer;min-height:0;width:auto;text-align:start}
+    .rhds .btn:hover{text-decoration:none;color:var(--link-hover);border-color:var(--link-hover)}
+    .rhds .btn.main{background:var(--link);color:#fff}.rhds .btn.main:hover{background:var(--link-hover)}
+    .rhds .btn:disabled{background:var(--surface-2);border-color:var(--line);color:var(--text-2);cursor:default}
+    .rhds :focus-visible{outline:2px solid var(--link);outline-offset:2px}.rhds [tabindex="-1"]:focus{outline:none}
+    .rhds .card{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:var(--xxl);overflow-wrap:anywhere;min-width:0}
+    .rhds .stack{display:flex;flex-direction:column;gap:var(--lg);align-items:start}.rhds .stack>*{max-width:100%}
+    .rhds .row{display:flex;flex-wrap:wrap;gap:var(--md) var(--lg);align-items:center}
+    .rhds .tag{display:inline-flex;font-size:.875rem;line-height:1.5;padding:4px 8px;border:1px solid var(--line);border-radius:64px;background:var(--surface-2);color:var(--text)}
+    .rhds .small{font-size:.875rem;color:var(--text-2)}
+    .rhds .quote{margin:0;padding-inline-start:var(--xl);border-inline-start:8px solid var(--line);font-size:1rem}
+    .rhds .quote.cited{border-color:var(--red);font:400 1.25rem/1.5 var(--display)}
+    .rhds .quote cite{display:block;font:500 .875rem/1.5 var(--body);color:var(--text-2);font-style:normal;margin-block-start:4px}
+    .rhds .alert{border-block-start:2px solid var(--note);background:var(--note-bg);padding:var(--lg);width:100%}
+    .rhds .alert.warn{border-color:var(--warn);background:var(--warn-bg)}.rhds .alert.danger{border-color:var(--danger);background:var(--danger-bg)}.rhds .alert.ok{border-color:var(--ok);background:var(--ok-bg)}
+    .rhds :is(input:not([type=file]),textarea,select){font:400 1rem/1.5 var(--body);color:var(--text);width:100%;padding:var(--md) var(--lg);border:1px solid #707070;border-radius:3px;background:#fff}
+    .rhds label{display:block;font-weight:500;width:100%}
+    .rhds .journey{list-style:none;display:flex;margin:0;padding:0;width:100%}
+    .rhds .journey li{flex:1;position:relative;margin:0;padding:36px 8px 0 0;font-size:1rem}
+    .rhds .journey li::before{content:"";position:absolute;top:0;left:0;width:28px;height:28px;border:2px solid var(--line);border-radius:50%;background:var(--surface);z-index:1}
+    .rhds .journey li+li::after{content:"";position:absolute;top:13px;right:100%;width:calc(100% - 28px);height:2px;background:var(--line)}
+    .rhds .journey .active{font-weight:500}.rhds .journey .active::before{border-color:var(--note);box-shadow:inset 0 0 0 5px var(--surface);background:var(--note)}
+    .rhds .journey .complete::before{content:"\2713";border-color:var(--ok);color:var(--ok);text-align:center;font:700 14px/24px var(--body)}
+    .rhds .journey .complete+li::after{background:var(--line-strong)}
+    @media(max-width:767px){.rhds .card{padding:var(--xl)}.rhds .journey{flex-direction:column}.rhds .journey li{flex:none;padding:2px 0 18px 44px}.rhds .journey li:last-child{padding-bottom:2px}
+    .rhds .journey li+li::after{left:13px;right:auto;top:auto;bottom:100%;width:2px;height:calc(100% - 28px)}.rhds .cta{padding:var(--lg) var(--xl)}}
+    @media(forced-colors:active){.rhds :is(.cta,.btn){border-color:ButtonText}}
+
+    [hidden]{display:none!important}
+    body{margin:0;background:#f2f2f2}
+    .wrap{width:min(1280px,100% - 32px);margin-inline:auto}
+    .rhds header{background:#151515;color:#fff;padding:var(--lg) 0}.rhds header strong{font:500 1.25rem/1.3 var(--display)}
+    .top{background:#fff;border-block-end:1px solid var(--line);padding:var(--xxl) 0}.top .wrap{display:grid;gap:var(--xxl)}
+    main{display:grid;gap:var(--xl);padding-block:var(--xl) var(--xxxl)}
+    #work{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--xl);align-items:start}
+    .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--xl);width:100%}
+    #form{display:flex;flex-wrap:wrap;gap:var(--md);width:100%}#form label{flex:1 0 100%}#form input{flex:1;min-width:200px;width:auto}
+    .verdict{font:500 1.75rem/1.3 var(--display)}
+    .verdict::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-inline-end:12px;background:var(--note)}
+    .verdict.approve::before{background:var(--ok)}.verdict:is(.decline,.blocked)::before{background:var(--danger)}
+    #reply{white-space:pre-wrap;font-size:1.125rem;max-width:65ch;border:1px solid var(--line);border-radius:3px;padding:var(--lg) var(--xl);width:100%}
+    /* The path a request took, one stop per part that touched it. */
+    .path{list-style:none;margin:0;padding:0;width:100%}
+    .path li{position:relative;padding:0 0 var(--xl) 40px}.path li:last-child{padding-block-end:0}
+    .path li::before{content:"";position:absolute;left:6px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--text)}
+    .path li:not(:last-child)::after{content:"";position:absolute;left:12px;top:20px;bottom:-6px;width:2px;background:var(--line)}
+    .path strong{font:500 1.125rem/1.5 var(--display);display:block}.path .turn{font-size:.875rem}
+    .link{font:inherit;color:var(--link);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;cursor:pointer;text-align:start}.link:hover{color:var(--link-hover)}
+    #step .state{width:100%;border-block-start:2px solid var(--note);background:var(--note-bg);padding:var(--lg)}
+    .compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--lg);width:100%;margin:0}
+    .compare div{border:1px solid var(--line);border-radius:3px;padding:var(--lg);min-width:0}.compare dt{font-size:.875rem;color:var(--text-2)}.compare dd{margin:0;white-space:pre-wrap}.compare .big{font:500 1.25rem/1.3 var(--display)}
+    .field{width:100%;display:grid;gap:var(--sm)}
+    .dial{display:flex;gap:var(--md) var(--lg);align-items:center;flex-wrap:wrap}.rhds .dial label{width:auto}.rhds .dial input{width:110px}
+    #levels{display:grid;gap:var(--xl);grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));width:100%}
+    #levels ol{list-style:none;margin:var(--md) 0 0;padding:0}#levels li{position:relative;padding:6px 0 6px 34px}
+    #levels li::before{content:"";position:absolute;left:0;top:7px;width:22px;height:22px;border:2px solid var(--line);border-radius:50%}
+    #levels .done::before{content:"\2713";border-color:var(--ok);color:var(--ok);font:700 12px/18px var(--body);text-align:center}
+    #levels .here::before{border-color:var(--note)}#levels .here .link{color:var(--text);font-weight:500;text-decoration:none}
+    .by{display:grid;gap:var(--lg);grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));width:100%;margin:0}
+    .by div{border-block-start:3px solid var(--text);padding-block-start:var(--md)}.by dt{font:500 1.125rem/1.5 var(--display)}.by dd{margin:0}
+    table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:var(--md) var(--lg) var(--md) 0;border-block-end:1px solid var(--line);vertical-align:top}th{font-weight:500}
+    textarea{min-height:220px;resize:vertical}
+    summary{cursor:pointer;color:var(--link)}details[open]>summary{margin-block-end:var(--lg)}details{width:100%}details ol{padding-inline-start:1.25em;margin:0 0 var(--lg)}
+    @media(max-width:900px){#work{grid-template-columns:minmax(0,1fr)}}
+    </style>
+    </head>
+    <body class="rhds">
+    <header><div class="wrap"><strong id="brand"></strong></div></header>
+    <div class="top"><div class="wrap">
+    <div class="stack"><h1 id="headline"></h1><p class="lead" id="problem"></p></div>
+    <ol class="journey" id="journey" aria-label="Your progress"></ol>
+    </div></div>
+    <main class="wrap">
+    <div id="work">
+    <section class="card stack" aria-labelledby="ask">
+    <h2 id="ask">Send it a request</h2>
+    <p class="alert" id="wait" role="status" hidden></p>
+    <div class="stack" id="samples" role="group" aria-label="Sample requests"></div>
+    <form id="form"><label for="q">Request</label><input id="q" maxlength="1000" required autocomplete="off"><button class="btn main">Handle it</button></form>
+    <p class="small" id="which" hidden></p>
+    <p class="alert danger" id="error" role="alert" hidden></p>
+    <div id="answer" class="stack" aria-live="polite" hidden></div>
+    </section>
+    <section class="card stack" id="step" aria-labelledby="step-title" tabindex="-1"></section>
+    </div>
+    <section class="card stack" id="all" aria-labelledby="all-title" hidden>
+    <h2 id="all-title">Take control</h2>
+    <div id="levels"></div>
+    <div class="row"><button type="button" class="btn" id="over" hidden>Start over</button><p class="small" id="where" role="status"></p></div>
+    </section>
+    <section class="card stack" id="recap" aria-labelledby="recap-title" hidden>
+    <h2 id="recap-title">You did that</h2>
+    <dl class="by" id="did"></dl>
+    <details><summary>Where it goes next</summary><dl class="by" id="later"></dl></details>
+    </section>
+    <section class="card stack" id="yours" aria-labelledby="mine" hidden>
+    <h2 id="mine">Make it yours</h2>
+    <p>Bring your own rules and try them on the page. Then run the result as your own app.</p>
+    <form id="version" class="stack" style="width:100%">
+    <div class="two">
+    <div><label for="title">App name</label><input id="title" maxlength="80" required></div>
+    <div><label for="voice">How it should write</label><input id="voice" maxlength="400"></div>
+    </div>
+    <div style="width:100%"><label for="doc" id="doc-label"></label><textarea id="doc" maxlength="100000" spellcheck="false" aria-describedby="note"></textarea></div>
+    <p class="small">Start each rule with a # heading. A line like “Limit: at most 5 days of leave” or “Needs: manager approval” is what the app enforces. A rule without a limit always goes to a person.</p>
+    <p class="alert warn" id="bad" role="status" hidden></p>
+    <p class="small" id="note"></p>
+    <div class="row"><button class="btn main" id="launch">Run my app</button><button type="button" class="btn" id="try">Try these rules first</button><button type="button" class="btn" id="open">Open a text file</button><button type="button" class="btn" id="keep">Save my app as a file</button><button type="button" class="btn" id="reset" hidden>Bring back the sample</button></div>
+    <input id="file" type="file" accept=".txt,.md,text/plain" hidden>
+    </form>
+    <div class="alert ok stack" id="saved" role="status" hidden></div>
+    </section>
+    </main>
+    <script>
+    'use strict';
+    const APP={"id": "handle-a-return", "version": "1.1.1", "format": 1, "title": "Handle a return", "problem": "Every return needs the same check: what was bought, when, and which policy applies.", "headline": "Answer every return in seconds, by the policy.", "noun": "policies", "asker": "customer", "questions": ["The jacket came 45 days ago. I never wore it. Can I send it back?", "My kettle stopped working. It was delivered 5 months ago.", "Do you sell gift cards?"], "checks": [{"text": "The shoes arrived 12 days ago and I have not worn them. Can I return them?", "rule": "Returning an unused item", "amount": 12}, {"text": "The jacket came 45 days ago. I never wore it. Can I send it back?", "rule": "Returning an unused item", "amount": 45}, {"text": "My kettle stopped working. It was delivered 5 months ago.", "rule": "Reporting a faulty item", "amount": 150}, {"text": "The blender broke today, 400 days after it was delivered.", "rule": "Reporting a faulty item", "amount": 400}, {"text": "I placed an order yesterday and want to cancel it.", "rule": "Cancelling an order", "amount": 1}, {"text": "Please cancel the order I made 6 days ago.", "rule": "Cancelling an order", "amount": 6}, {"text": "I bought this lamp 10 days ago and found it cheaper at another shop. Will you match the price?", "rule": "Price match", "amount": 10}, {"text": "My sofa is due for delivery tomorrow. Can you move it to a later date?", "rule": "Changing a delivery date", "amount": 1}, {"text": "The service was awful. I want 40 dollars of store credit.", "rule": "Store credit for a complaint", "amount": 40, "unit": "dollars"}, {"text": "Are you hiring at the moment?"}], "settings": {"INSTRUCTIONS": "Be friendly and brief.", "DECIDE": "rules"}, "tour": {"ask": "The jacket came 45 days ago. I never wore it. Can I send it back?", "rule": "Returning an unused item", "limit": 60, "voice": "Keep it to two short, plain sentences. Start with “Dear customer” and end with “The Returns Team”.", "private": "My number is 123-45-6789. My order came 5 days ago, unopened. Can I return it?"}, "notice": "The policies are fictional. Use made-up text while you try this.", "preview": [1, 0, 5, 9]},SHARED={"journey": ["Pick a problem", "Run it", "Get a result", "Take control", "Make it yours"], "levels": [{"title": "See who does the work", "lessons": [{"id": "see", "title": "What did that one file start?", "button": "Show me", "say": "You added a file and got a working app. Here is what appeared behind it.", "why": "You did not set up a server, a web address or a sign-in. OpenShift read the file and made them.", "hand": {"go": "topology", "link": "Open Topology", "do": ["Find the circles for the app and the model beside it."]}, "did": "Deployed an AI app and its model", "product": "Red Hat OpenShift and OpenShift AI model serving"}, {"id": "heal", "title": "What if it crashes tonight?", "button": "Crash the app", "say": "Find out now. This stops the app on purpose, and the page may go quiet for a few seconds.", "why": "Nobody restarted it. OpenShift noticed and did it.", "hand": {"go": "pods", "link": "Open the pods", "do": ["Find the pod named at the bottom of this page.", "Open its menu on the right and choose Delete pod."]}, "did": "Crashed it and watched it recover", "product": "OpenShift self-healing"}]}, {"title": "Steer the AI", "lessons": [{"id": "rule", "title": "What if the policy changes?", "button": "Change the rule", "undo": "Put the rule back", "say": "Move the limit. The same request gets asked before and after.", "why": "Nobody retrained a model or rebuilt an app. The rule is a text file that OpenShift hands to the app.", "hand": {"go": "rules", "link": "Open the rules", "do": ["Choose Actions, then Edit ConfigMap.", "Change the number after Limit, then save."]}, "did": "Changed what the AI works from", "product": "OpenShift ConfigMap"}, {"id": "write", "title": "Can it sound like us?", "button": "Change how it writes", "say": "Tell the AI how to write. This becomes part of its prompt.", "why": "The new version was ready before the old one stopped, so nobody saw a gap.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set INSTRUCTIONS to how it should write, then save."]}, "did": "Edited a live prompt", "product": "OpenShift rolling update"}, {"id": "score", "title": "How do you know it is right?", "button": "Run the 10 checks", "say": "One good answer proves little. Ask it 10 requests with known answers.", "why": "Now you have a number to protect. Every later change gets compared with it.", "did": "Evaluated an AI system", "product": "The idea behind OpenShift AI evaluations"}, {"id": "alone", "title": "Why not let the AI decide?", "button": "Let the AI decide alone", "undo": "Put my rules back in charge", "say": "Take your rules out of the decision, run the same 10 checks and see what happens.", "why": "The gap is what your rules were catching. You found it before anyone relied on it.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set DECIDE to model, save, and run the 10 checks.", "Set DECIDE back to rules and save."]}, "did": "Measured a risky change, then undid it", "product": "OpenShift settings and evaluations"}]}, {"title": "Run it for real", "lessons": [{"id": "guard", "title": "What if someone pastes a private number?", "button": "Add a guardrail", "say": "Right now it goes straight to the AI. A guardrail reads each request first. The first start takes a minute or two.", "why": "The request was stopped before any model saw it. You choose what to stop.", "hand": {"go": "add", "link": "Open Import YAML", "file": true, "do": ["Save the guardrail file with the button below.", "Add it to Import YAML in this project and choose Create."]}, "did": "Put a guardrail in front of an AI model", "product": "NeMo Guardrails, part of OpenShift AI"}, {"id": "swap", "title": "What if a better model comes out?", "button": "Try another model", "undo": "Go back to the first model", "say": "Start a second model from another maker, switch to it and run the same 10 checks. It takes a few minutes.", "why": "The app, the rules and the guardrail did not change. Now you can choose with numbers: how often each model is right, and how fast.", "did": "Swapped the model behind a running app", "product": "OpenShift AI model serving"}, {"id": "grow", "title": "What if everyone asks at once?", "button": "Run two copies", "undo": "Go back to one copy", "say": "Add a second copy of the app. Both answer at the same address.", "why": "If one copy stops now, the other keeps answering. The model still handles one request at a time.", "hand": {"go": "deploy", "link": "Open the app’s Deployment", "do": ["Choose the up arrow beside the pod count."]}, "did": "Scaled an AI app", "product": "OpenShift scaling"}, {"id": "watch", "title": "How would you know it is working?", "button": "Show the numbers", "say": "See what happened to each request since this copy of the app started.", "why": "A jump in requests passed to a person is an early warning. The app counts outcomes and never stores request text.", "did": "Read the numbers that matter", "product": "Metrics that OpenShift monitoring can read"}, {"id": "endpoint", "title": "Already have a model somewhere else?", "button": "Use my model", "undo": "Go back to the included model", "optional": true, "say": "Use any service that speaks the OpenAI format. Add its key first, using the console steps below. Requests will then go to that service.", "why": "Start on the small included model. Move to a bigger one when a score says it is worth it.", "hand": {"go": "secret", "link": "Create the Secret", "do": ["Name it {app}-key.", "Add one key called key, and paste your API key as its value."]}, "did": "Connected a model from outside", "product": "OpenAI-compatible endpoints, as OpenShift AI also serves"}]}], "later": [["Take it to your team", "Save your app as a file and keep it in Git. From there your platform team can offer it as a template and let OpenShift keep every copy in step."], ["Tune the model", "OpenShift AI can train a model on your own examples. The free Sandbox does not allow training jobs, so that needs your team’s cluster."], ["Keep a record", "OpenShift AI can store prompts, models and test results as they change. That needs your team’s cluster too."]]},TOUR=APP.tour;
+    const $=id=>document.getElementById(id);
+    const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+    const button=(text,run,cls='btn')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b;};
+    const LESSONS=SHARED.levels.flatMap(l=>l.lessons),find=id=>LESSONS.find(l=>l.id===id);
+    const pause=ms=>new Promise(r=>setTimeout(r,ms));
+    let sample='',own=false,busy=false,now=null,at='',running='',typed={};
+    /* What the visitor changed, worked out from what each copy reports. Works for the buttons and for the console. */
+    function track(mem,s){
+      const cfg=JSON.stringify([s.title,s.model,s.url,s.decide,s.instructions]),pods=mem.pods,done=mem.done,last=mem.last;
+      if(!mem.first)mem.first={model:s.model,url:s.url,decide:s.decide,instructions:s.instructions,document:s.document};
+      const f=mem.first;
+      if(s.document!==f.document)done.rule='The app is using your rules.';
+      if(s.instructions!==f.instructions)done.write='The new prompt is live.';
+      if(s.model!==f.model||s.url!==f.url)done[s.near===false?'endpoint':'swap']=`Now using ${s.model}.`;
+      if(s.decide==='model')mem.alone=true;
+      else if(mem.alone)done.alone='Your rules decide again.';
+      if(s.copies?.ready>1)done.grow='Two copies are answering.';
+      const known=pods[s.pod];
+      if(known?.started&&s.started>known.started)done.heal='It stopped, and OpenShift started it again.';
+      if(last&&last!==s.pod&&known&&pods[last]?.cfg===cfg){
+        // Back to a pod seen before the last switch, with the same settings: two copies are serving.
+        done.grow='Two copies are answering.';
+        for(const k in pods)pods[k].from='';
+      }
+      pods[s.pod]={cfg,started:s.started,from:known?known.from:last,run:last===s.pod&&known?known.run+1:1};
+      // Four checks in a row without the old pod, because one check could just be the other copy answering.
+      const from=pods[s.pod].from;
+      if(from&&pods[from]?.cfg===cfg&&pods[s.pod].run>3&&!done.heal)done.heal=`${from} is gone. ${s.pod} took over.`;
+      mem.last=s.pod;
+      return mem;
+    }
+    /* The same rules with one limit moved. */
+    function moved(text,heading,amount){
+      const name=heading.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      return text.replace(new RegExp(`(^#+ *${name}[ \\t]*$(?:(?!^#)[\\s\\S])*?^limit:\\s*at (?:most|least)\\s+\\$?\\s*)\\d+(?:\\.\\d+)?`,'im'),(_,a)=>a+amount);
+    }
+    const fresh=()=>({pods:{},done:{},results:{},last:'',first:null});
+    let mem=fresh(),key='';
+    function load(name){
+      key='sandbox-app-2:'+name;
+      try{const old=JSON.parse(localStorage.getItem(key));if(old?.done&&old.pods&&old.results)mem=old;}catch{}
+    }
+    function save(){try{localStorage.setItem(key,JSON.stringify(mem));}catch{}}
+    function url(go){
+      if(!now?.console)return'';
+      const ns=`${now.console}/k8s/ns/${now.namespace}`;
+      return{topology:`${now.console}/topology/ns/${now.namespace}`,pods:`${ns}/pods?name=${now.app}`,
+        rules:`${ns}/configmaps/${now.app}-document`,env:`${ns}/deployments/${now.app}/environment`,deploy:`${ns}/deployments/${now.app}`,
+        secret:`${ns}/secrets/~new/generic`,add:`${ns}/import`}[go];
+    }
+    function away(text,href,cls){const a=el('a',text,cls);a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.append(el('span',' ↗'));a.lastChild.setAttribute('aria-hidden','true');return a;}
+    /* Where the visitor is: pick and run are behind them once this page opens. */
+    function stage(done){
+      return[true,true,!!done.solve,LESSONS.every(l=>l.optional||done[l.id]),!!done.own];
+    }
+    const pairs=(id,rows)=>$(id).replaceChildren(...rows.map(([t,d])=>{const x=el('div');x.append(el('dt',t),el('dd',d));return x;}));
+    function draw(){
+      const done=mem.done,stages=stage(done),here=stages.indexOf(false);
+      $('journey').replaceChildren(...SHARED.journey.map((t,i)=>{
+        const li=el('li',t,stages[i]?'complete':i===here?'active':'');
+        if(i===here)li.setAttribute('aria-current','step');
+        return li;
+      }));
+      $('all').hidden=$('yours').hidden=!done.solve;
+      $('levels').replaceChildren(...SHARED.levels.map(level=>{
+        const box=el('div'),list=el('ol');box.append(el('h3',level.title),list);
+        for(const l of level.lessons){
+          const li=el('li','',(done[l.id]?'done ':'')+(at===l.id?'here':''));
+          li.append(button(l.title+(l.optional?' (optional)':''),()=>open(l.id),'link'));
+          if(done[l.id])li.append(el('span',' Done','small'));
+          list.append(li);
+        }
+        return box;
+      }));
+      const got=LESSONS.filter(l=>done[l.id]);
+      pairs('did',got.map(l=>[l.did,l.product]));$('recap').hidden=got.length<3;
+      if(now){
+        $('brand').textContent=now.title;document.title=now.title;
+        $('where').textContent=`This page is served by pod ${now.pod}`+(now.namespace?` in project ${now.namespace}`:'')+'.'+(now.near?'':` Requests go to ${new URL(now.url).hostname}.`);
+        $('over').hidden=$('launch').hidden=!now.buttons;$('over').disabled=!!running;
+        $('keep').className=now.buttons?'btn':'btn main';
+      }
+      step();
+    }
+    /* ---- One step at a time ---- */
+    function open(id){at=id;$('step').dataset.mark='';draw();$('step').scrollIntoView({block:'nearest'});$('step').focus({preventScroll:true});}
+    function next(){const i=LESSONS.findIndex(l=>l.id===at);return LESSONS.slice(i+1).find(l=>!mem.done[l.id]&&!l.optional)||LESSONS.find(l=>!mem.done[l.id]&&!l.optional);}
+    const UNDO={rule:s=>s.document!==s.sample,alone:s=>s.decide==='model',swap:s=>s.near&&!s.home&&!!s.second&&s.second!=='off',grow:s=>s.copies?.want>1,endpoint:s=>!s.near};
+    const FREE=['see','heal','score','watch'];  // these need no permission
+    function compare(rows){
+      const box=el('dl','','compare');
+      for(const [t,big,rest] of rows){const x=el('div');x.append(el('dt',t),el('dd',big,'big'));if(rest)x.append(el('dd',rest));box.append(x);}
+      return box;
+    }
+    function step(){
+      const box=$('step');
+      if(!mem.done.solve){
+        if(box.dataset.mark==='start')return;box.dataset.mark='start';
+        box.replaceChildren(el('h2','Start with the problem'),el('p','Pick a request and watch it get handled. Then you will see what did the work, and change it.'));
+        box.firstChild.id='step-title';return;
+      }
+      if(!find(at))at=(next()||LESSONS[0]).id;
+      const l=find(at),level=SHARED.levels.find(v=>v.lessons.includes(l)),result=mem.results[at],can=now?.buttons||FREE.includes(at),undo=now&&UNDO[at]?.(now)&&now.buttons;
+      const mark=JSON.stringify([at,running,step.say,busy,mem.done[at],result,can,undo,now?.console,!!now,at==='watch'&&now?.counts,!!next()]);
+      if(box.dataset.mark===mark)return;
+      const focus=box.contains(document.activeElement)&&document.activeElement.id;box.dataset.mark=mark;
+      const parts=[el('p',`${level.title}. Step ${LESSONS.indexOf(l)+1} of ${LESSONS.length}.`,'small'),el('h2',l.title),el('p',l.say)];parts[1].id='step-title';
+      if(at==='rule'&&now){
+        const rule=now.document.match(new RegExp('^#+ *'+TOUR.rule.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\s\\S]*?^limit:\\s*(at (?:most|least))\\s+\\$?([\\d.]+)\\s*(.*)$','im'));
+        if(rule){
+          const row=el('div','','dial'),a=el('label',`${TOUR.rule}: ${rule[1]}`),b=el('input');a.htmlFor=b.id='amount';b.type='number';b.min=0;b.max=9999;
+          b.value=typed.amount??TOUR.limit;b.oninput=()=>typed.amount=b.value;row.append(a,b,el('span',rule[3]),el('span',`Now ${rule[2]}.`,'small'));parts.push(row);
+        }
+      }
+      const field=(id,text,value,hint)=>{const f=el('div','','field'),a=el('label',text),b=el('input');a.htmlFor=b.id=id;b.maxLength=300;b.value=typed[id]??value;if(hint)b.placeholder=hint;b.oninput=()=>typed[id]=b.value;f.append(a,b);parts.push(f);};
+      if(at==='write'&&can)field('say','How should it write?',TOUR.voice);
+      if(at==='endpoint'&&can){field('address','Address','','https://models.example.com/v1');field('model','Model name','');}
+      if(can){
+        const row=el('div','','row'),go=button(result&&at!=='see'&&at!=='watch'?'Do it again':l.button,()=>play(at),undo?'btn':'btn main');go.id='go';go.disabled=busy||!!running;
+        if(undo){const u=button(l.undo,()=>play(at,true),'btn main');u.id='undo';u.disabled=busy||!!running;row.append(u);}
+        row.append(go);parts.push(row);
+      }
+      if(now&&!can)parts.push(el('p','The buttons are off in this copy of the app. '+(l.hand?at==='endpoint'?'Add the key below, then set MODEL_URL and MODEL on its Deployment.':'The console steps do the same thing.':'Try this one in the app you installed first.'),'alert'));
+      if(running===at||step.failed===at){const s=el('p',step.say,running===at?'state':'alert danger');s.setAttribute('role','status');parts.push(s);}
+      if(running!==at&&result){
+        parts.push(compare(result.rows));
+        if(result.wrong?.length){const more=el('details'),list=el('ul');more.append(el('summary',`What it got wrong (${result.wrong.length})`),list);list.append(...result.wrong.map(([t,got,want])=>el('li',`“${t}” Got: ${got}. Should be: ${want}.`)));parts.push(more);}
+      }
+      if(at==='watch'&&mem.done.watch&&now)parts.push(numbers());
+      if(running!==at&&(result||mem.done[at])){
+        parts.push(el('p',l.why));
+        const p=el('p','','small');p.append(el('strong',l.product));parts.push(p);
+      }
+      if(l.hand){
+        const more=el('details'),list=el('ol'),to=url(l.hand.go);more.open=!can||at==='endpoint';
+        more.append(el('summary',at==='endpoint'?'Add the key in the console':'Do it yourself in the console'),list);list.append(...l.hand.do.map(x=>el('li',x.replace('{app}',now?.app||APP.id))));
+        const row=el('div','','row');if(l.hand.file)row.append(button('Save the guardrail file',guardFile));if(to)row.append(away(l.hand.link,to));more.append(row);parts.push(more);
+      }
+      const after=next();
+      if(mem.done[at]&&!running&&after&&after.id!==at&&!(undo&&['rule','alone'].includes(at)))parts.push(button(`Next: ${after.title}`,()=>open(after.id),'btn main'));
+      else if(mem.done[at]&&!running&&!after)parts.push(el('p','That is every step. Now make it yours, below.'));
+      box.replaceChildren(...parts);if(focus&&$(focus))$(focus).focus();
+    }
+    function tell(text){step.say=text;draw();}
+    /* Watch the app until a change is real. */
+    async function until(test,seconds,slow){
+      const end=Date.now()+seconds*1000;
+      while(Date.now()<end){await pause(1200);const s=await refresh();if(s&&test(s))return s;}
+      throw Error(slow||'This is taking longer than usual. Try again in a minute.');
+    }
+    const settled=s=>s.copies?.settled&&s.ready!==false;
+    const change=(what,value)=>send('/act',{do:what,value});
+    const brief=d=>[WORDS[d.decision],d.reason];
+    const best=s=>[`${s.right} of ${s.total} right`,`${(s.ms/1000).toFixed(1)} seconds each`];
+    const PLAY={
+      async see(){
+        const rows=[['The app',now.copies?`${now.copies.ready} ${now.copies.ready===1?'copy':'copies'} running`:'Running','It serves this page.'],
+          ['The AI model',now.model,now.near?'On ordinary processors, in your project.':'From outside this project.'],['The front door','Sign-in and a web address','Only people who can change this project get in.']];
+        return{rows,text:'You saw what is running.'};
+      },
+      async heal(){
+        const from=now.started,pod=now.pod,start=Date.now();await send('/act',{do:'crash'});tell('The app is down. Waiting for OpenShift to notice.');
+        await until(s=>s.started>from||s.pod!==pod,90);
+        return{rows:[['You','Stopped the app',''],['OpenShift','Started it again',`Back within ${Math.ceil((Date.now()-start)/1000)} seconds.`]],text:'It stopped, and OpenShift started it again.'};
+      },
+      async rule(back){
+        const amount=Number($('amount')?.value??TOUR.limit);if(!(amount>=0))throw Error('Enter a number for the limit.');
+        const text=back?now.sample:moved(now.document,TOUR.rule,amount);
+        if(back){await change('rules',text);await until(s=>s.document===text,120);return null;}
+        tell('First, the answer as it is now.');const a=await ask(TOUR.ask);
+        tell('Changing the rule.');await change('rules',text);await until(s=>s.document===text,120);
+        tell('Asking the same request again.');const b=await ask(TOUR.ask);
+        return{rows:[['Before',...brief(a)],['After',...brief(b)]],text:'The app is using your rule.'};
+      },
+      async write(){
+        const voice=$('say').value.trim();if(!voice)throw Error('Say how it should write.');
+        tell('First, the reply as it is now.');const a=await ask(TOUR.ask);
+        tell('Starting a new copy with your prompt.');await change('voice',voice);await until(s=>s.instructions===voice&&settled(s),180);
+        tell('Asking the same request again.');const b=await ask(TOUR.ask);
+        return{rows:[['Before','',a.reply],['After','',b.reply]],text:'The new prompt is live.'};
+      },
+      async score(){const s=await score();return{rows:[['Your rules decide',...best(s)]],wrong:s.wrong,text:`${s.right} of ${s.total} right.`};},
+      async alone(back){
+        if(back){tell('Putting your rules back.');await change('decide','rules');await until(s=>s.decide==='rules'&&settled(s),180);return null;}
+        const a=await known();tell('Taking your rules out of the decision.');await change('decide','model');await until(s=>s.decide==='model'&&settled(s),180);
+        const b=await score(),bad=b.wrong.find(w=>w[1]===WORDS.approve)||b.wrong[0];
+        return{rows:[['Your rules decide',...best(a)],['The AI decides alone',...best(b)],...(bad?[['One it got wrong',bad[1],`“${bad[0]}” Should be: ${bad[2]}.`]]:[])],wrong:b.wrong,later:true};
+      },
+      async guard(){
+        tell('First, the request as it is now.');const a=await ask(TOUR.private);
+        if(now.guard!=='on'){tell('Starting the guardrail. The first time, this takes a minute or two.');await change('guard');await until(s=>s.guard==='on',420,'The guardrail is still starting. You can carry on and come back to this step.');}
+        tell('Sending the same request again.');const b=await ask(TOUR.private);
+        return{rows:[['Before',a.decision==='blocked'?WORDS.blocked:'The AI read it',a.decision==='blocked'?a.reason:'The private number went to the model.'],['After',...brief(b)]],text:b.decision==='blocked'?'The guardrail stopped a request.':'The guardrail is on.'};
+      },
+      async swap(back){
+        if(back){tell('Switching back.');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
+        const a=await known();
+        if(now.second!=='on'){tell('Starting the second model. It downloads first, so this takes a minute or two.');await change('second');await until(s=>s.second==='on',600,'The second model is still starting. You can carry on and come back to this step.');}
+        tell('Switching the app to it.');await change('model','-second');await until(s=>s.near&&!s.home&&settled(s),240);
+        const b=await score();
+        return{rows:[[a.model,...best(a)],[b.model,...best(b)]],wrong:b.wrong,text:`Now using ${b.model}.`};
+      },
+      async grow(back){
+        const n=back?1:2;tell(back?'Stopping one copy.':'Starting a second copy.');await change('copies',n);const s=await until(s=>s.copies?.want===n&&settled(s),180);
+        return back?null:{rows:[['Answering now',`${s.copies.ready} copies`,'Same address, same model, same rules.']],text:'Two copies are answering.'};
+      },
+      async endpoint(back){
+        if(back){tell('Going back to the included model.');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
+        const url=$('address').value.trim().replace(/\/+$/,''),model=$('model').value.trim();if(!/^https:\/\/./.test(url)||!model)throw Error('Enter an address that starts with https:// and a model name.');
+        const a=await known();tell('Switching the app to your model.');await change('endpoint',{url,model});await until(s=>s.url===url&&s.model===model&&settled(s),180);
+        const b=await score();return{rows:[[a.model,...best(a)],[b.model,...best(b)]],wrong:b.wrong,text:`Now using ${b.model}.`};
+      },
+      async watch(){
+        await refresh();const c=now.counts;
+        if(!(c.approve+c.decline+c.person+c.blocked)){  // every change starts a new copy, and a new copy starts from zero
+          const list=[...APP.questions,...(now.guard==='on'?[TOUR.private]:[])];
+          for(const [i,q] of list.entries()){tell(`Sending request ${i+1} of ${list.length}, so there is something to count.`);await ask(q);}
+          await refresh();
+        }
+        return{rows:[],text:'You checked the numbers.'};
+      }
+    };
+    async function play(id,back){
+      if(running||busy)return;
+      running=id;step.failed='';tell('Working on it.');
+      try{
+        const r=await PLAY[id](back);
+        if(r){mem.results[id]=r;if(!r.later)mem.done[id]=r.text;}
+        typed={};
+      }catch(e){step.failed=id;step.say=reason(e);}
+      finally{running='';save();draw();}
+    }
+    /* The last score with the rules in charge and the model in use now, or a new one. */
+    async function known(){
+      const old=(mem.scores||[]).findLast(s=>s.decide==='rules'&&s.model===now.model&&s.document===now.document);
+      return old||score();
+    }
+    async function refresh(){
+      try{
+        const r=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+        if(!r.ok)throw Error();
+        const first=!now;now=await r.json();
+        if(first){load(now.app);$('title').value='My app';$('voice').value=now.instructions;}
+        track(mem,now);save();
+        if(sample!==now.document){sample=now.document;if(!own)$('doc').value=sample;}
+        $('wait').hidden=now.ready!==false;
+        if(!busy)document.querySelectorAll('#samples button,#form button').forEach(b=>b.disabled=now.ready===false);
+        $('wait').textContent='The AI model is still starting. This takes a minute or two the first time.';
+        draw();return now;
+      }catch{$('where').textContent='The app is not answering right now. Checking again.';return null;}
+    }
+    async function poll(){if(!running)await refresh();setTimeout(poll,5000);}
+    /* ---- One request ---- */
+    function quote(s){const b=el('blockquote',s.text,'quote cited');if(s.limits)b.append(el('strong',' '+s.limits));if(s.title)b.append(el('cite',s.title));return b;}
+    const WORDS={approve:'Approved',decline:'Declined',person:'Over to a person',blocked:'Stopped'};
+    function show(d,question){
+      const box=$('answer');box.replaceChildren();
+      if(!d.live&&d.decision!=='blocked')box.append(el('p','No AI answer this time, so nothing was decided.','alert warn'));
+      const verdict=el('p',WORDS[d.decision],'verdict '+d.decision);verdict.id='verdict';box.append(verdict,el('p',d.reason));
+      if(d.rule&&d.live)box.append(quote(d.rule));
+      if(d.live){
+        const reply=el('p','Writing the reply…'),copy=button('Copy the reply',async()=>{try{await navigator.clipboard.writeText(reply.textContent);copy.textContent='Copied';}catch{getSelection().selectAllChildren(reply);}});reply.id='reply';
+        copy.disabled=true;
+        box.append(el('h3','Draft reply'),reply,copy);
+        d.drafting=send('/draft',{question,decision:d.decision,reason:d.reason,topic:d.rule?.title||''}).then(x=>{
+          d.reply=x.reply;reply.textContent=x.reply||'No reply this time. The decision still stands.';copy.disabled=!x.reply;
+        },()=>{reply.textContent='No reply this time. The decision still stands.';});
+      }
+      // The products come last, as the answer to "how did you do that?"
+      const path=el('ol','','path'),stop=(name,text,id,turn)=>{const li=el('li');li.append(el('strong',name),el('span',text+' '));if(id)li.append(button(turn,()=>open(id),'link turn'));path.append(li);};
+      if(d.decision==='blocked')stop('Your guardrail','It stopped the request before the AI saw it.','watch','See the numbers');
+      else{
+        if(now?.guard==='on')stop('Your guardrail','It checked the request and let it through.');
+        stop(d.live?`An AI model, ${d.model}`:'The AI model',!d.live?'It did not answer.':(d.facts?`It read “${d.facts}” in the request.`:'It read the request.')+` That took ${(d.ms/1000).toFixed(1)} seconds`+(d.where==='this project'?' on ordinary processors in your project.':` at ${d.where}.`),'swap','Try another model');
+        if(d.live)stop('Your rules',d.decide==='model'?'The AI read them and decided alone.':d.rule&&d.facts?'They made the decision, not the AI.':'None of them could settle this, so a person decides.','rule','Change a rule');
+      }
+      stop('Red Hat OpenShift AI and OpenShift','OpenShift AI serves the model. OpenShift runs the app, gives it an address and checks who signs in.','see','See what is running');
+      box.append(el('h3','What solved it'),path);
+      box.hidden=false;
+    }
+    async function ask(question){
+      if(busy)throw Error('Still working on the last request.');
+      busy=true;$('error').hidden=true;$('q').value=question;
+      const buttons=document.querySelectorAll('#samples button,#form button');buttons.forEach(b=>b.disabled=true);
+      $('answer').hidden=false;$('answer').replaceChildren(el('p','Reading the request and checking the rules…'));
+      try{
+        const d=await send('/ask',own?{question,document:$('doc').value}:{question});
+        show(d,question);await d.drafting;
+        if(d.live)mem.done.solve='Handled';
+        if(d.decision==='blocked'&&now?.guard==='on')mem.done.guard='The guardrail stopped a request.';
+        save();return d;
+      }catch(e){$('answer').hidden=true;throw e;}
+      finally{busy=false;buttons.forEach(b=>b.disabled=false);draw();}
+    }
+    const handle=q=>{if(q.trim()&&!busy&&!running)ask(q).catch(fail);};
+    /* Sample requests with known answers, so every change can be compared. */
+    async function score(){
+      busy=true;draw();
+      const total=APP.checks.length,wrong=[];let ms=0,seen=null;
+      const named=r=>r&&seen.decide!=='model'?`, under ${r}`:'';
+      try{
+        for(let i=0;i<total;i++){
+          tell(`Checking request ${i+1} of ${total}.`);
+          const d=await send('/ask',{check:i});
+          if(!d.live)throw Error('The model did not answer, so there is no score. Try again in a minute.');
+          if(seen&&(seen.model!==d.model||seen.decide!==d.decide))throw Error('The app changed during the check. Run it again.');
+          seen=d;ms+=d.ms;
+          if(!d.right)wrong.push([APP.checks[i].text,WORDS[d.decision]+named(d.rule?.title),WORDS[d.expected]+named(APP.checks[i].rule)]);
+        }
+        const s={model:now.model,decide:seen.decide,document:now.document,right:total-wrong.length,total,ms:ms/total,wrong};
+        mem.scores=[...(mem.scores||[]),s].slice(-6);save();return s;
+      }finally{busy=false;}
+    }
+    function numbers(){
+      const c=now.counts,n=c.approve+c.decline+c.person+c.no_ai;
+      return compare([['Approved',String(c.approve)],['Declined',String(c.decline)],['Passed to a person',String(c.person)],['Stopped by the guardrail',String(c.blocked)],
+        ['No AI answer',String(c.no_ai)],['Average time',n?`${(c.seconds/n).toFixed(1)} s`:'None yet']]);
+    }
+    async function guardFile(){try{download(await send('/guard',{}));}catch(e){fail(e);}}
+    async function send(path,body){
+      const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(115000)});
+      const d=await r.json();if(!r.ok)throw Error(d.error);
+      return d;
+    }
+    function download(d){
+      const a=el('a');a.href=URL.createObjectURL(new Blob([d.file],{type:'application/yaml'}));a.download=d.name+'.yaml';a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      return a;
+    }
+    const reason=e=>e instanceof SyntaxError||e.name!=='Error'||!e.message?'No answer came back. Reload the page to sign in again, then retry.':e.message;
+    function fail(e){$('error').textContent=reason(e);$('error').hidden=false;$('error').scrollIntoView({block:'center'});}
+    /* ---- Make it yours ---- */
+    const LIMIT=/^limit:[ \t]*at (most|least)[ \t]+(?:\$[ \t]*\d+(?:\.\d+)?|\d+(?:\.\d+)?[ \t]*(?:%|[a-z]+))(?:[ \t]+\S.*?)?[ \t]*$/i;
+    function mine(){
+      own=$('doc').value.trim()!==''&&$('doc').value!==sample;
+      $('reset').hidden=$('which').hidden=!own;$('samples').hidden=own;
+      const bad=$('doc').value.split('\n').filter(x=>/^\s*limit\b/i.test(x)&&!LIMIT.test(x));
+      $('bad').hidden=!bad.length;$('bad').textContent=`The app cannot enforce this line, so its rule goes to a person: “${(bad[0]||'').trim()}”. Write it like “Limit: at most 5 days”.`;
+    }
+    const form=()=>({title:$('title').value,instructions:$('voice').value,document:$('doc').value});
+    $('form').onsubmit=e=>{e.preventDefault();handle($('q').value);};
+    $('doc').oninput=mine;
+    $('try').onclick=()=>{mine();$('q').value='';$('q').focus();};
+    $('reset').onclick=()=>{$('doc').value=sample;mine();};
+    $('open').onclick=()=>$('file').click();
+    $('file').onchange=async()=>{
+      const f=$('file').files[0];if(!f)return;
+      if(f.size>100000)fail(Error('That file is too long. Try up to 100,000 characters.'));
+      else{$('error').hidden=true;$('doc').value=await f.text();mine();}
+      $('file').value='';
+    };
+    function said(...parts){$('saved').replaceChildren(...parts);$('saved').className='alert ok stack';$('saved').hidden=false;}
+    $('version').onsubmit=async e=>{
+      e.preventDefault();if(running)return;if(!now?.buttons)return $('keep').onclick();
+      running='yours';$('launch').disabled=true;const start=Date.now();said(el('p','Starting your app beside this one.'));draw();
+      try{
+        const again=!!now.mine;await send('/act',{do:'mine',...form()});if(again)await pause(4000);
+        const s=await until(s=>s.mine,180);
+        said(el('p',`Your app is running. It took ${Math.ceil((Date.now()-start)/1000)} seconds and shares the model you already have.`),away('Open my app',s.mine),el('p','Save it as a file too. The file holds everything, so your team can keep it in Git and run it on another cluster.'));
+        mem.done.own='Running as your own app.';
+      }catch(x){said(el('p',reason(x)));$('saved').classList.replace('ok','danger');}
+      finally{running='';$('launch').disabled=false;save();draw();}
+    };
+    $('keep').onclick=async()=>{
+      if(!$('version').reportValidity())return;
+      try{
+        const a=download(await send('/version',form())),to=url('add');
+        said(el('p',`Saved as ${a.download}. Import it in any Sandbox project and it brings its own model. Keep it in Git, or give it to your platform team.`),...(to?[away('Open Import YAML',to)]:[]));
+        mem.done.own='Saved as your own app.';save();draw();
+      }catch(x){fail(x);}
+    };
+    $('over').onclick=async()=>{
+      const b=$('over');
+      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Yes, remove everything I added';setTimeout(()=>{b.dataset.sure='';b.textContent='Start over';},6000);return;}
+      b.dataset.sure='';b.textContent='Start over';running='over';step.say='';draw();
+      try{await change('reset');await pause(2000);await until(s=>s.document===s.sample&&s.guard==='off'&&settled(s),180);mem=fresh();now=null;at='';$('answer').hidden=true;$('saved').hidden=true;try{localStorage.removeItem(key);}catch{}}
+      catch(e){fail(e);}finally{running='';await refresh();}
+    };
+    document.title=$('brand').textContent=APP.title;
+    $('headline').textContent=APP.headline;$('problem').textContent=APP.problem;
+    $('doc-label').textContent=`Your ${APP.noun}`;
+    $('which').textContent=`Decisions now use your own ${APP.noun}, in “Make it yours” below.`;
+    $('note').textContent=APP.notice;
+    for(const q of APP.questions)$('samples').append(button(q,()=>handle(q)));
+    pairs('later',SHARED.later);
+    draw();poll();
+    </script>
+    </body>
+    </html>
+  fonts.css: |
+    @font-face{font-family:"Red Hat Text";font-weight:300 900;font-display:swap;src:url(data:font/woff2;base64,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)format("woff2")}
+    @font-face{font-family:"Red Hat Display";font-weight:300 900;font-display:swap;src:url(data:font/woff2;base64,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)format("woff2")}
+---
+apiVersion: "rbac.authorization.k8s.io/v1"
+kind: "Role"
+metadata:
+  name: "handle-a-return-buttons"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+rules: [{"apiGroups": [""], "resources": ["configmaps", "services", "serviceaccounts"], "verbs": ["create"]}, {"apiGroups": [""], "resources": ["configmaps", "services", "serviceaccounts"], "resourceNames": ["handle-a-return-document", "handle-a-return-guardrails", "handle-a-return-second", "handle-a-return-mine", "handle-a-return-mine-document", "handle-a-return-mine-ca", "handle-a-return-mine-code"], "verbs": ["get", "patch", "delete"]}, {"apiGroups": ["apps"], "resources": ["deployments"], "verbs": ["create"]}, {"apiGroups": ["apps"], "resources": ["deployments"], "resourceNames": ["handle-a-return", "handle-a-return-guardrails", "handle-a-return-mine"], "verbs": ["get", "patch", "delete"]}, {"apiGroups": ["route.openshift.io"], "resources": ["routes"], "verbs": ["create"]}, {"apiGroups": ["route.openshift.io"], "resources": ["routes"], "resourceNames": ["handle-a-return-mine"], "verbs": ["get", "patch", "delete"]}, {"apiGroups": ["serving.kserve.io"], "resources": ["inferenceservices", "servingruntimes"], "verbs": ["create"]}, {"apiGroups": ["serving.kserve.io"], "resources": ["inferenceservices", "servingruntimes"], "resourceNames": ["handle-a-return-second"], "verbs": ["get", "patch", "delete"]}]
+---
+apiVersion: "rbac.authorization.k8s.io/v1"
+kind: "RoleBinding"
+metadata:
+  name: "handle-a-return-buttons"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+subjects: [{"kind": "ServiceAccount", "name": "handle-a-return"}]
+roleRef: {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "handle-a-return-buttons"}
+---
+apiVersion: "serving.kserve.io/v1alpha1"
+kind: "ServingRuntime"
+metadata:
+  name: "handle-a-return-model"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return", "opendatahub.io/dashboard": "true"}
+  annotations: {"openshift.io/display-name": "llama.cpp on CPU (community)"}
+spec:
+  multiModel: false
+  supportedModelFormats: [{"name": "gguf", "version": "1", "autoSelect": false}]
+  containers: [{"name": "kserve-container", "image": "ghcr.io/ggml-org/llama.cpp@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10", "command": ["/app/llama-server"], "args": ["-m", "/weights/model.gguf", "--alias", "granite-4.0-3b", "--host", "0.0.0.0", "--port", "8080", "--no-webui", "--log-disable", "--parallel", "1", "-c", "6144", "-t", "4", "-tb", "4", "--metrics"], "env": [{"name": "HOME", "value": "/tmp"}], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "ports": [{"name": "http1", "containerPort": 8080, "protocol": "TCP"}], "readinessProbe": {"httpGet": {"path": "/health", "port": 8080}, "periodSeconds": 3, "failureThreshold": 60}, "resources": {"requests": {"cpu": "1", "memory": "5Gi"}, "limits": {"cpu": "4", "memory": "6Gi"}}, "volumeMounts": [{"name": "weights", "mountPath": "/weights", "readOnly": true}, {"name": "tmp", "mountPath": "/tmp"}]}]
+---
+apiVersion: "serving.kserve.io/v1beta1"
+kind: "InferenceService"
+metadata:
+  name: "handle-a-return-model"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return", "opendatahub.io/dashboard": "true"}
+  annotations: {"openshift.io/display-name": "Granite 4.0 3B", "serving.kserve.io/deploymentMode": "RawDeployment", "serving.kserve.io/autoscalerClass": "external", "security.opendatahub.io/enable-auth": "false"}
+spec:
+  predictor: {"minReplicas": 1, "maxReplicas": 1, "model": {"modelFormat": {"name": "gguf", "version": "1"}, "runtime": "handle-a-return-model"}, "volumes": [{"name": "weights", "emptyDir": {"sizeLimit": "3Gi"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "64Mi"}}], "initContainers": [{"name": "weights", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-u", "-c", "import hashlib, json, os, urllib.request as web\nrepo, digest = os.environ['REPO'], os.environ['DIGEST']\nclass Follow(web.HTTPRedirectHandler):\n    def redirect_request(self, *a):\n        r = super().redirect_request(*a)\n        r.remove_header('Authorization')\n        return r\ntoken = json.load(web.urlopen(f'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull'))['token']\nask = web.Request(f'https://registry-1.docker.io/v2/{repo}/blobs/sha256:{digest}', headers={'Authorization': 'Bearer ' + token})\nseen = hashlib.sha256()\nwith web.build_opener(Follow).open(ask, timeout=60) as body, open('/weights/model.gguf', 'wb') as out:\n    while part := body.read(1 << 20):\n        seen.update(part)\n        out.write(part)\nif seen.hexdigest() != digest:\n    raise SystemExit('The model file does not match its checksum')\nprint('Model file ready')\n"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "env": [{"name": "REPO", "value": "ai/granite-4.0-h-micro"}, {"name": "DIGEST", "value": "2e81b93552f5aef967d68b0a1e45703177f685d528f3f10b7e4da2e3166aa700"}], "resources": {"requests": {"cpu": "100m", "memory": "128Mi"}, "limits": {"cpu": "1", "memory": "512Mi"}}, "volumeMounts": [{"name": "weights", "mountPath": "/weights"}]}]}
+---
+apiVersion: "v1"
+kind: "Service"
+metadata:
+  name: "handle-a-return-model"
+  labels: {"app": "handle-a-return", "app.kubernetes.io/part-of": "handle-a-return"}
+spec:
+  selector: {"serving.kserve.io/inferenceservice": "handle-a-return-model"}
+  ports: [{"name": "http", "port": 8080, "targetPort": 8080}]
