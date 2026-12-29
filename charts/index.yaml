@@ -6,6 +6,22 @@
    {
     "apiVersion": "v2",
     "name": "approve-a-discount",
+    "version": "1.1.2",
+    "appVersion": "1.1.2",
+    "type": "application",
+    "description": "Say yes to the right deals, right away.",
+    "annotations": {
+     "charts.openshift.io/name": "Approve a discount"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "0c4ab362300d419bb1de74ac56297ce0a32bfb99ce3d14b83f563d9eca895951",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/approve-a-discount-1.1.2.tgz"
+    ]
+   },
+   {
+    "apiVersion": "v2",
+    "name": "approve-a-discount",
     "version": "1.1.1",
     "appVersion": "1.1.1",
     "type": "application",
@@ -56,6 +72,22 @@
    {
     "apiVersion": "v2",
     "name": "handle-a-request",
+    "version": "1.2.2",
+    "appVersion": "1.2.2",
+    "type": "application",
+    "description": "Clear the request pile, by the rules.",
+    "annotations": {
+     "charts.openshift.io/name": "Handle a request"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "ec045b3f03a8c8a93479794c2807a98cf5bd6c659e36e6c23afeef2af25968ce",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/handle-a-request-1.2.2.tgz"
+    ]
+   },
+   {
+    "apiVersion": "v2",
+    "name": "handle-a-request",
     "version": "1.2.1",
     "appVersion": "1.2.1",
     "type": "application",
@@ -103,6 +135,22 @@
    }
   ],
   "handle-a-return": [
+   {
+    "apiVersion": "v2",
+    "name": "handle-a-return",
+    "version": "1.2.2",
+    "appVersion": "1.2.2",
+    "type": "application",
+    "description": "Answer every return in seconds, by the policy.",
+    "annotations": {
+     "charts.openshift.io/name": "Handle a return"
+    },
+    "created": "2026-01-01T00:00:00Z",
+    "digest": "03a3a858d82befb25aac475e910c2587bfe39407eedae4cf3134d1fa8832c9c7",
+    "urls": [
+     "https://jfaett.github.io/openshift-ai-quick-start-packs/charts/handle-a-return-1.2.2.tgz"
+    ]
+   },
    {
     "apiVersion": "v2",
     "name": "handle-a-return",
