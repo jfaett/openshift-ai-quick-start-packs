@@ -41,8 +41,8 @@ rules: |
   Limit: at most 14 days ahead
 # What each rule should do on both sides of its limit. A change that breaks one of these stops until someone agrees.
 expect:
-  - {rule: "Moving unused leave to next year", number: "5 days", answer: approved}
-  - {rule: "Moving unused leave to next year", number: "6 days", answer: declined}
+  - {rule: "Moving unused leave to next year", number: "10 days", answer: approved}
+  - {rule: "Moving unused leave to next year", number: "11 days", answer: declined}
   - {rule: "Taking leave or time off", number: "10 days", answer: approved}
   - {rule: "Taking leave or time off", number: "9 days", answer: declined}
   - {rule: "Travel expenses", number: "10 days", answer: approved}
