@@ -1,5 +1,5 @@
 pack: handle-a-request
-version: 1.2.0
+version: 1.2.1
 owner: people-team
 title: "Leave requests"
 voice: "Keep it to two short, plain sentences. Start with “Dear colleague” and end with “The People Team”."
