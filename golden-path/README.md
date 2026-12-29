@@ -28,7 +28,7 @@ The checks cover rules, settings and what gets installed. They do not run the AI
 
 ## Use it for your team
 
-1. [Make your own copy](https://github.com/jfaett/openshift-ai-quick-start-packs/generate). Keep it public if a Sandbox will follow it.
+1. [Import a copy](https://github.com/new/import) of `https://github.com/jfaett/openshift-ai-quick-start-packs`. Don't use Fork, because GitHub then offers to send your pull requests here. Keep the copy public if a Sandbox will follow it.
 2. Replace `@jfaett` in `.github/CODEOWNERS`, and `jfaett/openshift-ai-quick-start-packs` in the `gitops` and `developer-hub` files. Leave the `jfaett.github.io` addresses unless you host the charts yourself.
 3. In GitHub, protect `main`. Require a pull request, the check named "Check the apps", and a review from code owners. Until you do, the check gives advice and nothing stops a merge.
 4. In a Sandbox, use the [golden path page](https://jfaett.github.io/openshift-ai-quick-start-packs/golden-path.html) to fill in `follow-git.yaml`. On your own cluster, ask an administrator to add `applicationset.yaml`. It needs OpenShift GitOps and OpenShift AI, and a little over 1 CPU free for each app, up to 4 when busy.
