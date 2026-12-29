@@ -84,12 +84,12 @@ spec:
   template:
     metadata:
       labels: {"app": "approve-a-discount"}
-      annotations: {"code": "d016343417d61950"}
+      annotations: {"code": "a829986ca4157337"}
     spec:
       serviceAccountName: "approve-a-discount"
       enableServiceLinks: false
       initContainers: [{"name": "session", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-c", "import hashlib,hmac,pathlib;k=pathlib.Path('/tls/tls.key').read_bytes();pathlib.Path('/session/key').write_text(hmac.new(k,b'sandbox app session',hashlib.sha256).hexdigest()[:32])"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"cpu": "500m", "memory": "128Mi"}}, "volumeMounts": [{"name": "tls", "mountPath": "/tls", "readOnly": true}, {"name": "session", "mountPath": "/session"}]}]
-      containers: [{"name": "app", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-B", "-u", "/app/app.py"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "env": [{"name": "INSTRUCTIONS", "value": "Be friendly and brief."}, {"name": "DECIDE", "value": "rules"}, {"name": "APP_TITLE", "value": "Approve a discount"}, {"name": "MODEL", "value": "granite-4.0-3b"}, {"name": "MODEL_URL", "value": "http://approve-a-discount-model:8080/v1"}, {"name": "APP_NAME", "value": "approve-a-discount"}, {"name": "DOCUMENT", "value": "/document/document.txt"}], "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "256Mi"}}, "volumeMounts": [{"name": "code", "mountPath": "/app", "readOnly": true}, {"name": "document", "mountPath": "/document", "readOnly": true}, {"name": "ca", "mountPath": "/ca", "readOnly": true}, {"name": "key", "mountPath": "/key", "readOnly": true}], "ports": [{"name": "metrics", "containerPort": 9090}]}, {"name": "sign-in", "image": "image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4", "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": false, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "env": [{"name": "PROJECT", "valueFrom": {"fieldRef": {"fieldPath": "metadata.namespace"}}}], "args": ["--provider=openshift", "--https-address=:8443", "--http-address=", "--email-domain=*", "--upstream=http://127.0.0.1:8080", "--openshift-service-account=approve-a-discount", "--tls-cert=/tls/tls.crt", "--tls-key=/tls/tls.key", "--cookie-secret-file=/session/key", "--skip-auth-regex=^/health$", "--pass-basic-auth=false", "--upstream-timeout=120s", "--openshift-sar={\"namespace\":\"$(PROJECT)\",\"resource\":\"configmaps\",\"verb\":\"update\"}"], "ports": [{"name": "https", "containerPort": 8443}], "readinessProbe": {"httpGet": {"path": "/health", "port": "https", "scheme": "HTTPS"}, "periodSeconds": 3}, "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"cpu": "500m", "memory": "128Mi"}}, "volumeMounts": [{"name": "tls", "mountPath": "/tls", "readOnly": true}, {"name": "session", "mountPath": "/session", "readOnly": true}]}]
+      containers: [{"name": "app", "image": "registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c", "command": ["python3", "-B", "-u", "/app/app.py"], "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "lifecycle": {"preStop": {"sleep": {"seconds": 10}}}, "env": [{"name": "INSTRUCTIONS", "value": "Be friendly and brief."}, {"name": "DECIDE", "value": "rules"}, {"name": "APP_TITLE", "value": "Approve a discount"}, {"name": "MODEL", "value": "granite-4.0-3b"}, {"name": "MODEL_URL", "value": "http://approve-a-discount-model:8080/v1"}, {"name": "FOLLOWS", "value": ""}, {"name": "APP_NAME", "value": "approve-a-discount"}, {"name": "DOCUMENT", "value": "/document/document.txt"}], "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "256Mi"}}, "volumeMounts": [{"name": "code", "mountPath": "/app", "readOnly": true}, {"name": "document", "mountPath": "/document", "readOnly": true}, {"name": "ca", "mountPath": "/ca", "readOnly": true}, {"name": "key", "mountPath": "/key", "readOnly": true}], "ports": [{"name": "metrics", "containerPort": 9090}]}, {"name": "sign-in", "image": "image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4", "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": false, "runAsNonRoot": true, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}, "lifecycle": {"preStop": {"sleep": {"seconds": 10}}}, "env": [{"name": "PROJECT", "valueFrom": {"fieldRef": {"fieldPath": "metadata.namespace"}}}], "args": ["--provider=openshift", "--https-address=:8443", "--http-address=", "--email-domain=*", "--upstream=http://127.0.0.1:8080", "--openshift-service-account=approve-a-discount", "--tls-cert=/tls/tls.crt", "--tls-key=/tls/tls.key", "--cookie-secret-file=/session/key", "--skip-auth-regex=^/health$", "--pass-basic-auth=false", "--upstream-timeout=120s", "--openshift-sar={\"namespace\":\"$(PROJECT)\",\"resource\":\"configmaps\",\"verb\":\"update\"}"], "ports": [{"name": "https", "containerPort": 8443}], "readinessProbe": {"httpGet": {"path": "/health", "port": "https", "scheme": "HTTPS"}, "periodSeconds": 3}, "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"cpu": "500m", "memory": "128Mi"}}, "volumeMounts": [{"name": "tls", "mountPath": "/tls", "readOnly": true}, {"name": "session", "mountPath": "/session", "readOnly": true}]}]
       volumes: [{"name": "code", "configMap": {"name": "approve-a-discount-code"}}, {"name": "document", "configMap": {"name": "approve-a-discount-document"}}, {"name": "ca", "configMap": {"name": "approve-a-discount-ca", "optional": true}}, {"name": "key", "secret": {"secretName": "approve-a-discount-key", "optional": true}}, {"name": "tls", "secret": {"secretName": "approve-a-discount-tls"}}, {"name": "session", "emptyDir": {"medium": "Memory", "sizeLimit": "1Mi"}}]
 ---
 apiVersion: "v1"
@@ -159,14 +159,15 @@ data:
 
 
     def near(url):
-        """Is this model in the visitor's own project? Addresses there have no dots."""
-        return '.' not in (urlsplit(url).hostname or '')
+        """Is this a model this app brought with it? Any other address may lead anywhere, even one inside the project."""
+        first = name().removesuffix(manifest.MINE)  # a visitor's own app shares the model of the app it came from
+        return url.rstrip('/') in [manifest.model_url(first, which) for which in manifest.MODELS]
 
 
     def settings():
         return dict(title=setting('APP_TITLE', SPEC['title'])[:80], model=setting('MODEL', manifest.MODEL)[:120],
                     url=setting('MODEL_URL', manifest.model_url(name())), instructions=setting('INSTRUCTIONS')[:400],
-                    decide='model' if setting('DECIDE') == 'model' else 'rules')
+                    decide='model' if setting('DECIDE') == 'model' else 'rules', follows=setting('FOLLOWS')[:300])
 
 
     def words(text):
@@ -569,7 +570,8 @@ data:
 
 
     def buttons():
-        return remember('buttons', 30, lambda: hands.allowed(name()))
+        # An app that follows Git is changed there, and a change made here would be undone.
+        return not settings()['follows'] and remember('buttons', 30, lambda: hands.allowed(name()))
 
 
     def around():
@@ -585,12 +587,22 @@ data:
         return remember('around', 1, look) if buttons() else {}
 
 
+    def samples(document):
+        """Requests to try when the rules are not the ones this pack came with. Its own samples would make no sense there."""
+        rows = split(document)
+        if {c['rule'] for c in SPEC['checks'] if c.get('rule')} <= {r['title'] for r in rows}:
+            return []
+        sides = both_sides(rows)
+        picked = [sides[i] for i in (0, 3, 4) if i < len(sides)]  # one that passes, one that fails, one more
+        return [f'{x["rule"]}: {x["number"]}. Is that OK?' for x in picked]
+
+
     def state(host, document):
         """What the walkthrough watches."""
         namespace = hands.namespace()
         apps = re.fullmatch(r'[a-z0-9-]+\.(apps[a-z0-9.-]*\.[a-z0-9.-]+)', host.split(':')[0])
         return dict(settings(), pod=socket.gethostname(), started=STARTED, namespace=namespace, counts=dict(COUNTS), app=name(),
-                    document=document, sample=(ROOT / 'sample.txt').read_text(), guard=GUARD['state'], buttons=buttons(),
+                    document=document, own=name() != SPEC['id'] and samples(document), sample=(ROOT / 'sample.txt').read_text(), guard=GUARD['state'], buttons=buttons(),
                     ready=ready() and WARM['done'] if ready() is not None else None, near=near(settings()['url']), home=settings()['url'] == manifest.model_url(name()), **around(),
                     console='https://console-openshift-console.' + apps[1] if apps and namespace else '')
 
@@ -637,7 +649,9 @@ data:
             now = settings()
             hands.mine(app, dict(values, MODEL=now['model'], MODEL_URL=now['url']), own, code)
         elif kind == 'reset':
-            hands.reset(app, dict(SPEC['settings'], APP_TITLE=SPEC['title'], MODEL=manifest.MODEL, MODEL_URL=manifest.model_url(app)),
+            # An app saved with an outside model has no other to go back to.
+            kept = {} if app != SPEC['id'] and not near(settings()['url']) else dict(MODEL=manifest.MODEL, MODEL_URL=manifest.model_url(app))
+            hands.reset(app, dict(SPEC['settings'], APP_TITLE=SPEC['title'], **kept),
                         (ROOT / 'sample.txt').read_text())
         else:
             raise ValueError()
@@ -676,6 +690,26 @@ data:
         if not near(now['url']):  # otherwise the file brings its own model
             values.update(MODEL=now['model'], MODEL_URL=now['url'])
         return dict(name=file, file=manifest.render(file, values, own, code))
+
+
+    def both_sides(rows):
+        """For every limit, an amount that just passes and one that just fails, with the answer each should get."""
+        words, seen = dict(approve='approved', decline='declined', person='person'), []
+        for row in rows:
+            if not row['limit'] or not row['named']:
+                continue
+            top, unit, step = row['limit']['amount'], row['limit']['unit'], 1 if row['limit']['kind'] == 'most' else -1
+            for amount in (top, top + step):
+                if amount >= 0:
+                    seen.append(dict(rule=row['title'], number=measure(amount, unit), answer=words[decide(row, amount, unit, False)[0]]))
+        return seen
+
+
+    def team_file(data, document):
+        """The visitor's app as one small file for their team's repository. The pack holds the code, so this holds none."""
+        title, values, own, _ = own_version(data, document)
+        file = manifest.slug(title)
+        return dict(name=file, file=manifest.team_file(SPEC['id'], SPEC['version'], values, own, both_sides(split(own))))
 
 
     def guard_file(*_):
@@ -719,7 +753,7 @@ data:
             self.reply(404, {})
 
         def do_POST(self):
-            action = {'/ask': ask, '/draft': draft, '/version': version, '/guard': guard_file, '/act': act}.get(self.path)
+            action = {'/ask': ask, '/draft': draft, '/version': version, '/team': team_file, '/guard': guard_file, '/act': act}.get(self.path)
             if not action:
                 return self.reply(404, {})
             if (self.headers.get_content_type() != 'application/json'
@@ -1004,19 +1038,22 @@ data:
         settings = dict(settings)
         ours = not settings.get('MODEL_URL')
         settings.update(MODEL=settings.get('MODEL') or MODEL, MODEL_URL=settings.get('MODEL_URL') or model_url(name))
-        env = dict(settings, APP_NAME=name, DOCUMENT='/document/document.txt')
+        follows = settings.pop('FOLLOWS', '')
+        env = dict(settings, FOLLOWS=follows, APP_NAME=name, DOCUMENT='/document/document.txt')
+        # The old copy keeps answering while the router moves visitors to the new one.
+        linger = dict(preStop=dict(sleep=dict(seconds=10)))
         pod = dict(
             serviceAccountName=name, enableServiceLinks=False,
             initContainers=[dict(name='session', image=PYTHON, command=['python3', '-c', SESSION], securityContext=LOCKED,
                                  resources=size('10m', '32Mi', '128Mi'),
                                  volumeMounts=[volume('tls', '/tls'), dict(name='session', mountPath='/session')])],
             containers=[
-                dict(name='app', image=PYTHON, command=['python3', '-B', '-u', '/app/app.py'], securityContext=LOCKED,
+                dict(name='app', image=PYTHON, command=['python3', '-B', '-u', '/app/app.py'], securityContext=LOCKED, lifecycle=linger,
                      env=[dict(name=k, value=v) for k, v in env.items()],
                      resources=size('20m', '64Mi', '256Mi'),
                      volumeMounts=[volume('code', '/app'), volume('document', '/document'), volume('ca', '/ca'),
                                    volume('key', '/key')], ports=[dict(name='metrics', containerPort=9090)]),
-                dict(name='sign-in', image=PROXY, securityContext=dict(LOCKED, readOnlyRootFilesystem=False),
+                dict(name='sign-in', image=PROXY, securityContext=dict(LOCKED, readOnlyRootFilesystem=False), lifecycle=linger,
                      env=[dict(name='PROJECT', valueFrom=dict(fieldRef=dict(fieldPath='metadata.namespace')))],
                      # Only people who may change this project get in, because the page can change it.
                      args=['--provider=openshift', '--https-address=:8443', '--http-address=', '--email-domain=*',
@@ -1085,6 +1122,15 @@ data:
 
     def written(top, parts):
         return f'# {top}\n' + '\n---\n'.join('\n'.join(dump(p)) for p in parts) + '\n'
+
+
+    def team_file(pack, version, settings, document, answers):
+        """The app as a team keeps it in Git: which pack, which version, their words and rules, and the answers they expect."""
+        lines = [f'pack: {pack}', f'version: {version}', 'owner: your-team', f'title: {quoted(settings["APP_TITLE"])}',
+                 f'voice: {quoted(settings["INSTRUCTIONS"])}', *dump(dict(rules=document.strip('\n') + '\n')),
+                 '# What each rule should do on both sides of its limit. A change that breaks one of these stops until someone agrees.',
+                 'expect:'] + [f'  - {{rule: {quoted(r["rule"])}, number: {quoted(r["number"])}, answer: {r["answer"]}}}' for r in answers]
+        return '\n'.join(lines) + '\n'
 
 
     def render(name, settings, document, code):
@@ -1279,7 +1325,7 @@ data:
   app.json: |
     {
      "id": "approve-a-discount",
-     "version": "1.0.1",
+     "version": "1.1.0",
      "format": 1,
      "title": "Approve a discount",
      "problem": "Every deal has a small ask that waits for someone to look up the policy.",
@@ -1390,13 +1436,13 @@ data:
     .rhds :is(h1,h2,h3){font-family:var(--display);font-weight:500;line-height:1.3;margin:0;letter-spacing:normal;color:inherit;text-transform:none}
     .rhds h1{font-size:clamp(1.75rem,4.5vw,3rem)}.rhds h2{font-size:clamp(1.5rem,3vw,1.75rem)}.rhds h3{font-size:1.25rem}
     .rhds p{margin:0;max-width:75ch}.rhds .lead{font-size:1.25rem;color:var(--text-2)}
-    .rhds a:not(.cta){color:var(--link);font-weight:400;text-decoration:underline;text-underline-offset:4px}.rhds a:not(.cta):hover{color:var(--link-hover)}
+    .rhds a:not(.cta,.btn){color:var(--link);font-weight:400;text-decoration:underline;text-underline-offset:4px}.rhds a:not(.cta,.btn):hover{color:var(--link-hover)}
     .rhds .cta{display:inline-block;font:700 1rem/1.5 var(--display);padding:var(--lg) var(--xxl);border:1px solid var(--line-strong);border-radius:3px;background:none;color:var(--text);text-decoration:none;text-align:center;cursor:pointer;min-height:0;width:auto}
     .rhds .cta:hover{background:var(--text);color:#fff}
     .rhds .cta.main{background:var(--red);border-color:var(--red);color:#fff}.rhds .cta.main:hover{background:var(--red-dark);border-color:var(--red-dark)}
     .rhds .btn{font:400 1rem/1.5 var(--body);padding:var(--sm) var(--lg);border:1px solid var(--link);border-radius:3px;background:none;color:var(--link);text-decoration:none;cursor:pointer;min-height:0;width:auto;text-align:start}
     .rhds .btn:hover{text-decoration:none;color:var(--link-hover);border-color:var(--link-hover)}
-    .rhds .btn.main{background:var(--link);color:#fff}.rhds .btn.main:hover{background:var(--link-hover)}
+    .rhds .btn.main{background:var(--link);color:#fff}.rhds .btn.main:hover{background:var(--link-hover);color:#fff}
     .rhds .btn:disabled{background:var(--surface-2);border-color:var(--line);color:var(--text-2);cursor:default}
     .rhds :focus-visible{outline:2px solid var(--link);outline-offset:2px}.rhds [tabindex="-1"]:focus{outline:none}
     .rhds .card{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:var(--xxl);overflow-wrap:anywhere;min-width:0}
@@ -1428,7 +1474,7 @@ data:
     .rhds header{background:#151515;color:#fff;padding:var(--lg) 0}.rhds header strong{font:500 1.25rem/1.3 var(--display)}
     .top{background:#fff;border-block-end:1px solid var(--line);padding:var(--xxl) 0}.top .wrap{display:grid;gap:var(--xxl)}
     main{display:grid;gap:var(--xl);padding-block:var(--xl) var(--xxxl)}
-    #work{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--xl);align-items:start}
+    #work{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--xl);align-items:start}#work.one{grid-template-columns:minmax(0,1fr)}#work.one .path .link{display:none}
     .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--xl);width:100%}
     #form{display:flex;flex-wrap:wrap;gap:var(--md);width:100%}#form label{flex:1 0 100%}#form input{flex:1;min-width:200px;width:auto}
     .verdict{font:500 1.75rem/1.3 var(--display)}
@@ -1471,6 +1517,7 @@ data:
     <section class="card stack" aria-labelledby="ask">
     <h2 id="ask">Send it a request</h2>
     <p class="alert" id="wait" role="status" hidden></p>
+    <div class="alert stack" id="git" hidden></div>
     <div class="stack" id="samples" role="group" aria-label="Sample requests"></div>
     <form id="form"><label for="q">Request</label><input id="q" maxlength="1000" required autocomplete="off"><button class="btn main">Handle it</button></form>
     <p class="small" id="which" hidden></p>
@@ -1506,10 +1553,20 @@ data:
     </form>
     <div class="alert ok stack" id="saved" role="status" hidden></div>
     </section>
+    <section class="card stack" id="team" aria-labelledby="team-title" hidden>
+    <h2 id="team-title">Take it to your team</h2>
+    <p>Propose your app to a Git repository your team shares. The change is checked, a teammate reviews it, and OpenShift installs it. Every later change goes the same way, and can be undone the same way.</p>
+    <form id="propose" class="stack" style="width:100%">
+    <div style="width:100%"><label for="repo">Repository address</label><input id="repo" type="url" maxlength="200" placeholder="https://github.com/your-team/your-repository" aria-describedby="repo-note"></div>
+    <p class="small" id="repo-note">Your rules will be visible to everyone who can see that repository. It needs the golden path files. Your platform team sets that up once.</p>
+    <div class="row"><button class="btn main">Prepare the proposal</button><button type="button" class="btn" id="team-file">Save the team file</button></div>
+    </form>
+    <div class="alert ok stack" id="proposed" role="status" hidden></div>
+    </section>
     </main>
     <script>
     'use strict';
-    const APP={"id": "approve-a-discount", "version": "1.0.1", "format": 1, "title": "Approve a discount", "problem": "Every deal has a small ask that waits for someone to look up the policy.", "headline": "Say yes to the right deals, right away.", "noun": "policies", "asker": "seller", "questions": ["New customer wants 20 percent off the first order. OK?", "The prospect needs 10 more days on the trial.", "Can we sponsor their football team?"], "checks": [{"text": "New customer wants 8 percent off the first order. OK?", "rule": "New customer discount", "amount": 8, "unit": "percent"}, {"text": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "amount": 20, "unit": "percent"}, {"text": "They will renew today if I give them 12% off.", "rule": "Renewal discount", "amount": 12, "unit": "percent"}, {"text": "Renewal is at risk, can I do 25% off?", "rule": "Renewal discount", "amount": 25, "unit": "percent"}, {"text": "The prospect needs 10 more days on the trial.", "rule": "Free trial extension", "amount": 10}, {"text": "Please extend the trial by 6 weeks.", "rule": "Free trial extension", "amount": 42}, {"text": "I want to visit the customer on site in 2 days.", "rule": "On-site visit", "amount": 2}, {"text": "Can I add 6 free training seats to this deal?", "rule": "Training seats", "amount": 6, "unit": "seats"}, {"text": "I would like to send a 60 dollar gift basket. No approval yet.", "rule": "Gift for a customer", "amount": 60, "unit": "dollars"}, {"text": "Can we sponsor their football team?"}], "settings": {"INSTRUCTIONS": "Be friendly and brief.", "DECIDE": "rules"}, "tour": {"ask": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "limit": 25, "voice": "Keep it to two short, plain sentences. Start with “Dear seller” and end with “The Deals Team”.", "private": "My number is 123-45-6789. Can I offer 5 percent off a first order?"}, "notice": "The policies are fictional. Use made-up text while you try this.", "preview": [1, 4, 8, 9]},SHARED={"journey": ["Pick a problem", "Run it", "Get a result", "Take control", "Make it yours"], "levels": [{"title": "See who does the work", "lessons": [{"id": "see", "title": "What did that one file start?", "button": "Show me", "say": "You added a file and got a working app. Here is what appeared behind it.", "why": "You did not set up a server, a web address or a sign-in. OpenShift read the file and made them.", "hand": {"go": "topology", "link": "Open Topology", "do": ["Find the circles for the app and the model beside it."]}, "did": "Deployed an AI app and its model", "product": "Red Hat OpenShift and OpenShift AI model serving"}, {"id": "heal", "title": "What if it crashes tonight?", "button": "Crash the app", "say": "Find out now. This stops the app on purpose, and the page may go quiet for a few seconds.", "why": "Nobody restarted it. OpenShift noticed and did it.", "hand": {"go": "pods", "link": "Open the pods", "do": ["Find the pod named at the bottom of this page.", "Open its menu on the right and choose Delete pod."]}, "did": "Crashed it and watched it recover", "product": "OpenShift self-healing"}]}, {"title": "Steer the AI", "lessons": [{"id": "rule", "title": "What if the policy changes?", "button": "Change the rule", "undo": "Put the rule back", "say": "Move the limit. The same request gets asked before and after.", "why": "Nobody retrained a model or rebuilt an app. The rule is a text file that OpenShift hands to the app.", "hand": {"go": "rules", "link": "Open the rules", "do": ["Choose Actions, then Edit ConfigMap.", "Change the number after Limit, then save."]}, "did": "Changed what the AI works from", "product": "OpenShift ConfigMap"}, {"id": "write", "title": "Can it sound like us?", "button": "Change how it writes", "say": "Tell the AI how to write. This becomes part of its prompt.", "why": "The new version was ready before the old one stopped, so nobody saw a gap.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set INSTRUCTIONS to how it should write, then save."]}, "did": "Edited a live prompt", "product": "OpenShift rolling update"}, {"id": "score", "title": "How do you know it is right?", "button": "Run the 10 checks", "say": "One good answer proves little. Ask it 10 requests with known answers.", "why": "Now you have a number to protect. Every later change gets compared with it.", "did": "Evaluated an AI system", "product": "The idea behind OpenShift AI evaluations"}, {"id": "alone", "title": "Why not let the AI decide?", "button": "Let the AI decide alone", "undo": "Put my rules back in charge", "say": "Take your rules out of the decision, run the same 10 checks and see what happens.", "why": "The gap is what your rules were catching. You found it before anyone relied on it.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set DECIDE to model, save, and run the 10 checks.", "Set DECIDE back to rules and save."]}, "did": "Measured a risky change, then undid it", "product": "OpenShift settings and evaluations"}]}, {"title": "Run it for real", "lessons": [{"id": "guard", "title": "What if someone pastes a private number?", "button": "Add a guardrail", "say": "Right now it goes straight to the AI. A guardrail reads each request first. The first start takes a minute or two.", "why": "The request was stopped before any model saw it. You choose what to stop.", "hand": {"go": "add", "link": "Open Import YAML", "file": true, "do": ["Save the guardrail file with the button below.", "Add it to Import YAML in this project and choose Create."]}, "did": "Put a guardrail in front of an AI model", "product": "NeMo Guardrails, part of OpenShift AI"}, {"id": "swap", "title": "What if a better model comes out?", "button": "Try another model", "undo": "Go back to the first model", "say": "Start a second model from another maker, switch to it and run the same 10 checks. It takes a few minutes.", "why": "The app, the rules and the guardrail did not change. Now you can choose with numbers: how often each model is right, and how fast.", "did": "Swapped the model behind a running app", "product": "OpenShift AI model serving"}, {"id": "grow", "title": "What if everyone asks at once?", "button": "Run two copies", "undo": "Go back to one copy", "say": "Add a second copy of the app. Both answer at the same address.", "why": "If one copy stops now, the other keeps answering. The model still handles one request at a time.", "hand": {"go": "deploy", "link": "Open the app’s Deployment", "do": ["Choose the up arrow beside the pod count."]}, "did": "Scaled an AI app", "product": "OpenShift scaling"}, {"id": "watch", "title": "How would you know it is working?", "button": "Show the numbers", "say": "See what happened to each request since this copy of the app started.", "why": "A jump in requests passed to a person is an early warning. The app counts outcomes and never stores request text.", "did": "Read the numbers that matter", "product": "Metrics that OpenShift monitoring can read"}, {"id": "endpoint", "title": "Already have a model somewhere else?", "button": "Use my model", "undo": "Go back to the included model", "optional": true, "say": "Use any service that speaks the OpenAI format. Add its key first, using the console steps below. Requests will then go to that service.", "why": "Start on the small included model. Move to a bigger one when a score says it is worth it.", "hand": {"go": "secret", "link": "Create the Secret", "do": ["Name it {app}-key.", "Add one key called key, and paste your API key as its value."]}, "did": "Connected a model from outside", "product": "OpenAI-compatible endpoints, as OpenShift AI also serves"}]}], "later": [["Take it to your team", "Save your app as a file and keep it in Git. From there your platform team can offer it as a template and let OpenShift keep every copy in step."], ["Tune the model", "OpenShift AI can train a model on your own examples. The free Sandbox does not allow training jobs, so that needs your team’s cluster."], ["Keep a record", "OpenShift AI can store prompts, models and test results as they change. That needs your team’s cluster too."]]},TOUR=APP.tour;
+    const APP={"id": "approve-a-discount", "version": "1.1.0", "format": 1, "title": "Approve a discount", "problem": "Every deal has a small ask that waits for someone to look up the policy.", "headline": "Say yes to the right deals, right away.", "noun": "policies", "asker": "seller", "questions": ["New customer wants 20 percent off the first order. OK?", "The prospect needs 10 more days on the trial.", "Can we sponsor their football team?"], "checks": [{"text": "New customer wants 8 percent off the first order. OK?", "rule": "New customer discount", "amount": 8, "unit": "percent"}, {"text": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "amount": 20, "unit": "percent"}, {"text": "They will renew today if I give them 12% off.", "rule": "Renewal discount", "amount": 12, "unit": "percent"}, {"text": "Renewal is at risk, can I do 25% off?", "rule": "Renewal discount", "amount": 25, "unit": "percent"}, {"text": "The prospect needs 10 more days on the trial.", "rule": "Free trial extension", "amount": 10}, {"text": "Please extend the trial by 6 weeks.", "rule": "Free trial extension", "amount": 42}, {"text": "I want to visit the customer on site in 2 days.", "rule": "On-site visit", "amount": 2}, {"text": "Can I add 6 free training seats to this deal?", "rule": "Training seats", "amount": 6, "unit": "seats"}, {"text": "I would like to send a 60 dollar gift basket. No approval yet.", "rule": "Gift for a customer", "amount": 60, "unit": "dollars"}, {"text": "Can we sponsor their football team?"}], "settings": {"INSTRUCTIONS": "Be friendly and brief.", "DECIDE": "rules"}, "tour": {"ask": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "limit": 25, "voice": "Keep it to two short, plain sentences. Start with “Dear seller” and end with “The Deals Team”.", "private": "My number is 123-45-6789. Can I offer 5 percent off a first order?"}, "notice": "The policies are fictional. Use made-up text while you try this.", "preview": [1, 4, 8, 9]},SHARED={"journey": ["Pick a problem", "Run it", "Get a result", "Take control", "Make it yours"], "levels": [{"title": "See who does the work", "lessons": [{"id": "see", "title": "What did that one file start?", "button": "Show me", "say": "You added a file and got a working app. Here is what appeared behind it.", "why": "You did not set up a server, a web address or a sign-in. OpenShift read the file and made them.", "hand": {"go": "topology", "link": "Open Topology", "do": ["Find the circles for the app and the model beside it."]}, "did": "Deployed an AI app and its model", "product": "Red Hat OpenShift and OpenShift AI model serving"}, {"id": "heal", "title": "What if it crashes tonight?", "button": "Crash the app", "say": "Find out now. This stops the app on purpose, and the page may go quiet for a few seconds.", "why": "Nobody restarted it. OpenShift noticed and did it. Anyone opening the page in those few seconds would have seen an error, which a second copy is there to cover.", "hand": {"go": "pods", "link": "Open the pods", "do": ["Find the pod named at the bottom of this page.", "Open its menu on the right and choose Delete pod."]}, "did": "Crashed it and watched it recover", "product": "OpenShift self-healing"}]}, {"title": "Steer the AI", "lessons": [{"id": "rule", "title": "What if the policy changes?", "button": "Change the rule", "undo": "Put the rule back", "say": "Move the limit. The same request gets asked before and after.", "why": "Nobody retrained a model or rebuilt an app. The rule is a text file that OpenShift hands to the app.", "hand": {"go": "rules", "link": "Open the rules", "do": ["Choose Actions, then Edit ConfigMap.", "Change the number after Limit, then save."]}, "did": "Changed what the AI works from", "product": "OpenShift ConfigMap"}, {"id": "write", "title": "Can it sound like us?", "button": "Change how it writes", "say": "Tell the AI how to write. This becomes part of its prompt.", "why": "OpenShift started the new version, waited until it was ready, and only then stopped the old one.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set INSTRUCTIONS to how it should write, then save."]}, "did": "Edited a live prompt", "product": "OpenShift rolling update"}, {"id": "score", "title": "How do you know it is right?", "button": "Run the 10 checks", "say": "One good answer proves little. Ask it 10 requests with known answers.", "why": "Now you have a number to protect. Every later change gets compared with it.", "did": "Evaluated an AI system", "product": "The idea behind OpenShift AI evaluations"}, {"id": "alone", "title": "Why not let the AI decide?", "button": "Let the AI decide alone", "undo": "Put my rules back in charge", "say": "Take your rules out of the decision, run the same 10 checks and see what happens.", "why": "The gap is what your rules were catching. You found it before anyone relied on it.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set DECIDE to model, save, and run the 10 checks.", "Set DECIDE back to rules and save."]}, "did": "Measured a risky change, then undid it", "product": "OpenShift settings and evaluations"}]}, {"title": "Run it for real", "lessons": [{"id": "guard", "title": "What if someone pastes a private number?", "button": "Add a guardrail", "say": "Right now it goes straight to the AI. A guardrail reads each request first. The first start takes a minute or two.", "why": "The request was stopped before any model saw it. You choose what to stop.", "hand": {"go": "add", "link": "Open Import YAML", "file": true, "do": ["Save the guardrail file with the button below.", "Add it to Import YAML in this project and choose Create."]}, "did": "Put a guardrail in front of an AI model", "product": "NeMo Guardrails, part of OpenShift AI"}, {"id": "swap", "title": "What if a better model comes out?", "button": "Try another model", "undo": "Go back to the first model", "say": "Start a second model from another maker, switch to it and run the same 10 checks. It takes a few minutes.", "why": "The app, the rules and the guardrail did not change. Now you can choose with numbers: how often each model is right, and how fast.", "did": "Swapped the model behind a running app", "product": "OpenShift AI model serving"}, {"id": "grow", "title": "What if everyone asks at once?", "button": "Run two copies", "undo": "Go back to one copy", "say": "Add a second copy of the app. Both answer at the same address.", "why": "If one copy stops now, the other keeps answering. The model still handles one request at a time.", "hand": {"go": "deploy", "link": "Open the app’s Deployment", "do": ["Choose the up arrow beside the pod count."]}, "did": "Scaled an AI app", "product": "OpenShift scaling"}, {"id": "watch", "title": "How would you know it is working?", "button": "Show the numbers", "say": "See what happened to each request since this copy of the app started.", "why": "A jump in requests passed to a person is an early warning. The app counts outcomes and never stores request text.", "did": "Read the numbers that matter", "product": "Metrics that OpenShift monitoring can read"}, {"id": "endpoint", "title": "Already have a model somewhere else?", "button": "Use my model", "undo": "Go back to the included model", "optional": true, "say": "Use any service that speaks the OpenAI format. Add its key first, using the console steps below. Requests will then go to that service.", "why": "Start on the small included model. Move to a bigger one when a score says it is worth it.", "hand": {"go": "secret", "link": "Create the Secret", "do": ["Name it {app}-key.", "Add one key called key, and paste your API key as its value."]}, "did": "Connected a model from outside", "product": "OpenAI-compatible endpoints, as OpenShift AI also serves"}]}], "later": [["Take it to your team", "Propose your app to a repository your team shares, at the end of this page. Every change is then checked, reviewed and installed by OpenShift GitOps."], ["Tune the model", "OpenShift AI can train a model on your own examples. The free Sandbox does not allow training jobs, so that needs your team’s cluster."], ["Keep a record", "OpenShift AI can store prompts, models and test results as they change. That needs your team’s cluster too."]]},TOUR=APP.tour;
     const $=id=>document.getElementById(id);
     const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
     const button=(text,run,cls='btn')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b;};
@@ -1573,7 +1630,9 @@ data:
         if(i===here)li.setAttribute('aria-current','step');
         return li;
       }));
-      $('all').hidden=$('yours').hidden=!done.solve;
+      /* Someone's own app is an app to use, not a tour of the one it came from. */
+      const plain=!!(now?.follows||now?.own?.length);
+      $('all').hidden=$('yours').hidden=$('team').hidden=!done.solve||plain;$('journey').hidden=$('step').hidden=plain;$('work').classList.toggle('one',plain);
       $('levels').replaceChildren(...SHARED.levels.map(level=>{
         const box=el('div'),list=el('ol');box.append(el('h3',level.title),list);
         for(const l of level.lessons){
@@ -1585,12 +1644,15 @@ data:
         return box;
       }));
       const got=LESSONS.filter(l=>done[l.id]);
-      pairs('did',got.map(l=>[l.did,l.product]));$('recap').hidden=got.length<3;
+      pairs('did',got.map(l=>[l.did,l.product]));$('recap').hidden=got.length<3||plain;
       if(now){
         $('brand').textContent=now.title;document.title=now.title;
+        if(plain){$('headline').textContent=now.title;$('problem').textContent='Send a request. Written rules decide, and anything unclear goes to a person.';}
+        if(now.own?.length)tries(now.own);
         $('where').textContent=`This page is served by pod ${now.pod}`+(now.namespace?` in project ${now.namespace}`:'')+'.'+(now.near?'':` Requests go to ${new URL(now.url).hostname}.`);
         $('over').hidden=$('launch').hidden=!now.buttons;$('over').disabled=!!running;
         $('keep').className=now.buttons?'btn':'btn main';
+        if($('git').hidden&&/^https:/.test(now.follows)){$('git').hidden=false;$('git').replaceChildren(el('p','This app follows a file in Git. To change its rules or its wording, change the file. The app follows once the change is approved.'),away('Open the file',now.follows));}
       }
       step();
     }
@@ -1667,13 +1729,13 @@ data:
     const PLAY={
       async see(){
         const rows=[['The app',now.copies?`${now.copies.ready} ${now.copies.ready===1?'copy':'copies'} running`:'Running','It serves this page.'],
-          ['The AI model',now.model,now.near?'On ordinary processors, in your project.':'From outside this project.'],['The front door','Sign-in and a web address','Only people who can change this project get in.']];
+          ['The AI model',now.model,now.near?'On ordinary processors, in your project.':`Not one this app brought. Requests go to ${new URL(now.url).hostname}.`],['The front door','Sign-in and a web address','Only people who can change this project get in.']];
         return{rows,text:'You saw what is running.'};
       },
       async heal(){
         const from=now.started,pod=now.pod,start=Date.now();await send('/act',{do:'crash'});tell('The app is down. Waiting for OpenShift to notice.');
         await until(s=>s.started>from||s.pod!==pod,90);
-        return{rows:[['You','Stopped the app',''],['OpenShift','Started it again',`Back within ${Math.ceil((Date.now()-start)/1000)} seconds.`]],text:'It stopped, and OpenShift started it again.'};
+        return{rows:[['You','Stopped the app',''],['OpenShift','Started it again',`This page heard from it again after ${Math.ceil((Date.now()-start)/1000)} seconds.`]],text:'It stopped, and OpenShift started it again.'};
       },
       async rule(back){
         const amount=Number($('amount')?.value??TOUR.limit);if(!(amount>=0))throw Error('Enter a number for the limit.');
@@ -1725,7 +1787,7 @@ data:
       async watch(){
         await refresh();const c=now.counts;
         if(!(c.approve+c.decline+c.person+c.blocked)){  // every change starts a new copy, and a new copy starts from zero
-          const list=[...APP.questions,...(now.guard==='on'?[TOUR.private]:[])];
+          const list=[...(now.own?.length?now.own:APP.questions),...(now.guard==='on'?[TOUR.private]:[])];
           for(const [i,q] of list.entries()){tell(`Sending request ${i+1} of ${list.length}, so there is something to count.`);await ask(q);}
           await refresh();
         }
@@ -1786,7 +1848,8 @@ data:
         stop(d.live?`An AI model, ${d.model}`:'The AI model',!d.live?'It did not answer.':(d.facts?`It read “${d.facts}” in the request.`:'It read the request.')+` That took ${(d.ms/1000).toFixed(1)} seconds`+(d.where==='this project'?' on ordinary processors in your project.':` at ${d.where}.`),'swap','Try another model');
         if(d.live)stop('Your rules',d.decide==='model'?'The AI read them and decided alone.':d.rule&&d.facts?'They made the decision, not the AI.':'None of them could settle this, so a person decides.','rule','Change a rule');
       }
-      stop('Red Hat OpenShift AI and OpenShift','OpenShift AI serves the model. OpenShift runs the app, gives it an address and checks who signs in.','see','See what is running');
+      const home=d.where==='this project';
+      stop(home?'Red Hat OpenShift AI and OpenShift':'Red Hat OpenShift',(home?'OpenShift AI serves the model. ':'The model runs somewhere else. ')+'OpenShift runs the app, gives it an address and checks who signs in.','see','See what is running');
       box.append(el('h3','What solved it'),path);
       box.hidden=false;
     }
@@ -1804,6 +1867,8 @@ data:
       }catch(e){$('answer').hidden=true;throw e;}
       finally{busy=false;buttons.forEach(b=>b.disabled=false);draw();}
     }
+    let shown='';
+    function tries(list){if(String(list)===shown)return;shown=String(list);$('samples').replaceChildren(...list.map(q=>button(q,()=>handle(q))));}
     const handle=q=>{if(q.trim()&&!busy&&!running)ask(q).catch(fail);};
     /* Sample requests with known answers, so every change can be compared. */
     async function score(){
@@ -1881,9 +1946,28 @@ data:
         mem.done.own='Saved as your own app.';save();draw();
       }catch(x){fail(x);}
     };
+    /* ---- Take it to your team ---- */
+    async function teamFile(){
+      if(!$('version').reportValidity())throw Error('Give your app a name first, in “Make it yours”.');
+      return send('/team',form());
+    }
+    function told(cls,...parts){$('proposed').className='alert stack '+cls;$('proposed').replaceChildren(...parts);$('proposed').hidden=false;}
+    $('team-file').onclick=async()=>{try{const a=download(await teamFile());told('ok',el('p',`Saved as ${a.download}. Add it to your repository, in golden-path/development.`));}catch(x){told('danger',el('p',reason(x)));}};
+    $('propose').onsubmit=async e=>{
+      e.preventDefault();
+      let to;try{to=new URL($('repo').value.trim());}catch{}
+      const [,owner,repo]=to?.pathname.split('/')||[];
+      if(to?.protocol!=='https:'||!owner||!repo)return told('danger',el('p','Paste the address of the repository, such as https://github.com/your-team/your-repository.'));
+      try{
+        const d=await teamFile(),path=`golden-path/development/${d.name}.yaml`;
+        const link=`${to.origin}/${owner}/${repo.replace(/\.git$/,'')}/new/main?${new URLSearchParams({filename:path,value:d.file})}`;
+        if(link.length>7500){download(d);return told('ok',el('p',`Your rules are too long for a link, so they are saved as ${d.name}.yaml. Add that file to golden-path/development in the repository.`),away('Open the repository',`${to.origin}/${owner}/${repo}`));}
+        told('ok',el('p','Your app is ready to propose, as one small file. On the next page, change the owner to your team, choose Commit changes, then propose them as a pull request.'),away('Open the proposal',link));
+      }catch(x){told('danger',el('p',reason(x)));}
+    };
     $('over').onclick=async()=>{
       const b=$('over');
-      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Yes, remove everything I added';setTimeout(()=>{b.dataset.sure='';b.textContent='Start over';},6000);return;}
+      if(!b.dataset.sure){b.dataset.sure=1;b.textContent=now?.near===false?'Yes, go back to the included model and remove what I added':'Yes, remove everything I added';setTimeout(()=>{b.dataset.sure='';b.textContent='Start over';},6000);return;}
       b.dataset.sure='';b.textContent='Start over';running='over';step.say='';draw();
       try{await change('reset');await pause(2000);await until(s=>s.document===s.sample&&s.guard==='off'&&settled(s),180);mem=fresh();now=null;at='';$('answer').hidden=true;$('saved').hidden=true;try{localStorage.removeItem(key);}catch{}}
       catch(e){fail(e);}finally{running='';await refresh();}
@@ -1893,7 +1977,7 @@ data:
     $('doc-label').textContent=`Your ${APP.noun}`;
     $('which').textContent=`Decisions now use your own ${APP.noun}, in “Make it yours” below.`;
     $('note').textContent=APP.notice;
-    for(const q of APP.questions)$('samples').append(button(q,()=>handle(q)));
+    tries(APP.questions);
     pairs('later',SHARED.later);
     draw();poll();
     </script>

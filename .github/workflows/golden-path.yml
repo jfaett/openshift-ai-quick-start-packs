@@ -1,0 +1,19 @@
+name: Golden path
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: [golden-path/**, charts/**, .github/workflows/golden-path.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Check the apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet PyYAML==6.0.2
+      - run: cd golden-path/checks && /tmp/py/bin/python -m unittest test_check
+      - run: /tmp/py/bin/python golden-path/checks/check.py ${{ github.event_name == 'pull_request' && '--base origin/main' || '' }}

@@ -1,0 +1,74 @@
+# A proposal. It passes Backstage's own template schema and its output passes checks/check.py,
+# but it has not run in Red Hat Developer Hub yet.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: handle-a-request
+  title: Handle a request
+  description: An app that reads requests, decides by your written rules and drafts the reply. Opens a pull request.
+  tags: [openshift-ai, golden-path]
+spec:
+  owner: platform-team
+  type: service
+  parameters:
+    - title: Your app
+      required: [name, title, owner]
+      properties:
+        name:
+          title: Short name
+          type: string
+          description: Lowercase letters, digits and dashes, such as front-desk
+          pattern: '^[a-z][a-z0-9-]{1,38}[a-z0-9]$'
+        title:
+          title: App name
+          type: string
+          maxLength: 80
+        owner:
+          title: Which team owns it?
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]*$'
+        voice:
+          title: How should it write?
+          type: string
+          maxLength: 400
+          default: Be friendly and brief.
+    - title: Your rules
+      required: [rules]
+      properties:
+        rules:
+          title: Rules
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [name, text, kind, amount, unit]
+            properties:
+              name: {title: Rule, type: string, pattern: '^[A-Za-z][A-Za-z0-9 ,-]*$', description: 'Such as Laptop loans'}
+              text: {title: What people should know, type: string, pattern: '^[^#\r\n][^\r\n]*$'}
+              kind: {title: Limit, type: string, enum: [at most, at least], default: at most}
+              amount: {title: Number, type: integer, minimum: 1, maximum: 100000}
+              unit: {title: Unit, type: string, enum: [days, weeks, months, dollars, percent], default: days}
+  steps:
+    - id: write
+      name: Write the app file
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          title: ${{ parameters.title }}
+          owner: ${{ parameters.owner }}
+          voice: ${{ parameters.voice }}
+          rules: ${{ parameters.rules }}
+    - id: propose
+      name: Open the pull request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=jfaett&repo=openshift-ai-quick-start-packs
+        branchName: add-${{ parameters.name }}
+        title: Add ${{ parameters.title }}
+        description: A new app for ${{ parameters.owner }}. The check says whether it is ready to merge.
+  output:
+    links:
+      - title: Open the pull request
+        url: ${{ steps.propose.output.remoteUrl }}

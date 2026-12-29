@@ -1,0 +1,75 @@
+# For your team's cluster, with OpenShift GitOps installed. A platform administrator adds this once.
+# Every file in golden-path/development and golden-path/production becomes one running app in its own project.
+# Changing the file changes the app, and removing the file removes it.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: quick-start-apps
+  namespace: openshift-gitops
+spec:
+  description: Apps from the golden path. They may use only these sources and these kinds of object.
+  sourceRepos:
+    - https://github.com/jfaett/openshift-ai-quick-start-packs.git
+    - https://jfaett.github.io/openshift-ai-quick-start-packs/charts
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: '*-development'}
+    - {server: https://kubernetes.default.svc, namespace: '*-production'}
+  clusterResourceWhitelist:
+    - {group: '', kind: Namespace}
+  namespaceResourceWhitelist:
+    - {group: '', kind: ServiceAccount}
+    - {group: '', kind: ConfigMap}
+    - {group: '', kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: route.openshift.io, kind: Route}
+    - {group: serving.kserve.io, kind: ServingRuntime}
+    - {group: serving.kserve.io, kind: InferenceService}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: quick-start-apps
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: https://github.com/jfaett/openshift-ai-quick-start-packs.git
+        revision: main
+        files:
+          - path: golden-path/development/*.yaml
+          - path: golden-path/production/*.yaml
+  template:
+    metadata:
+      name: '{{ trimSuffix ".yaml" .path.filename }}-{{ .path.basename }}'
+      labels:
+        owner: '{{ .owner }}'
+    spec:
+      project: quick-start-apps
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ trimSuffix ".yaml" .path.filename }}-{{ .path.basename }}'
+      sources:
+        - repoURL: https://jfaett.github.io/openshift-ai-quick-start-packs/charts
+          chart: '{{ .pack }}'
+          targetRevision: '{{ .version }}'
+          helm:
+            releaseName: '{{ .pack }}'
+            valueFiles:
+              - $values/{{ .path.path }}/{{ .path.filename }}
+            parameters:
+              - {name: buttons, value: 'false'}
+              - name: follows
+                value: https://github.com/jfaett/openshift-ai-quick-start-packs/blob/main/{{ .path.path }}/{{ .path.filename }}
+                forceString: true
+        - repoURL: https://github.com/jfaett/openshift-ai-quick-start-packs.git
+          targetRevision: main
+          ref: values
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        managedNamespaceMetadata:
+          labels:
+            opendatahub.io/dashboard: 'true'
+            argocd.argoproj.io/managed-by: openshift-gitops
+        syncOptions: [CreateNamespace=true]

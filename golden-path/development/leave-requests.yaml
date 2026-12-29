@@ -1,0 +1,57 @@
+pack: handle-a-request
+version: 1.2.0
+owner: people-team
+title: "Leave requests"
+voice: "Keep it to two short, plain sentences. Start with “Dear colleague” and end with “The People Team”."
+rules: |
+  # Moving unused leave to next year
+
+  Employees may carry unused paid leave into the next calendar year. Carried leave expires on March 31 of that year.
+  Limit: at most 5 days of leave
+
+  # Taking leave or time off
+
+  Ask for a vacation or other leave before it starts, so the team can plan.
+  Limit: at least 10 days of notice
+
+  # Travel expenses
+
+  Submit travel expenses soon after the trip ends. Attach itemized receipts to the travel report.
+  Limit: at most 10 days after the trip
+
+  # Training expenses
+
+  Submit training expenses soon after completing the course. Include the course receipt and proof of completion.
+  Limit: at most 30 days after the course
+
+  # Home office equipment
+
+  The home office allowance is per calendar year. Get manager approval before buying a monitor, keyboard or chair.
+  Limit: at most 250 dollars of equipment
+  Needs: manager approval
+
+  # Shared desk booking
+
+  Reserve a shared desk in advance.
+  Limit: at most 7 days ahead
+
+  # Meeting room booking
+
+  Reserve a meeting room in advance.
+  Limit: at most 14 days ahead
+# What each rule should do on both sides of its limit. A change that breaks one of these stops until someone agrees.
+expect:
+  - {rule: "Moving unused leave to next year", number: "5 days", answer: approved}
+  - {rule: "Moving unused leave to next year", number: "6 days", answer: declined}
+  - {rule: "Taking leave or time off", number: "10 days", answer: approved}
+  - {rule: "Taking leave or time off", number: "9 days", answer: declined}
+  - {rule: "Travel expenses", number: "10 days", answer: approved}
+  - {rule: "Travel expenses", number: "11 days", answer: declined}
+  - {rule: "Training expenses", number: "30 days", answer: approved}
+  - {rule: "Training expenses", number: "31 days", answer: declined}
+  - {rule: "Home office equipment", number: "250 dollars", answer: person}
+  - {rule: "Home office equipment", number: "251 dollars", answer: declined}
+  - {rule: "Shared desk booking", number: "7 days", answer: approved}
+  - {rule: "Shared desk booking", number: "8 days", answer: declined}
+  - {rule: "Meeting room booking", number: "14 days", answer: approved}
+  - {rule: "Meeting room booking", number: "15 days", answer: declined}

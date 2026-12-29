@@ -1,0 +1,18 @@
+pack: handle-a-request
+version: 1.2.0
+owner: ${{ values.owner }}
+title: ${{ values.title | dump }}
+voice: ${{ values.voice | dump }}
+rules: |
+{%- for r in values.rules %}
+  # ${{ r.name }}
+
+  ${{ r.text }}
+  Limit: ${{ r.kind }} ${{ r.amount }} ${{ r.unit }}
+{% endfor %}
+# What each rule should do on both sides of its limit. A change that breaks one of these stops until someone agrees.
+expect:
+{%- for r in values.rules %}
+  - {rule: ${{ r.name | dump }}, number: "${{ r.amount }} ${{ r.unit }}", answer: approved}
+  - {rule: ${{ r.name | dump }}, number: "${{ r.amount + 1 if r.kind == 'at most' else r.amount - 1 }} ${{ r.unit }}", answer: declined}
+{%- endfor %}

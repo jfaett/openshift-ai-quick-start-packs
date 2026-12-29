@@ -1,0 +1,141 @@
+# Follows one app file in Git from inside a free Developer Sandbox, where nobody may install OpenShift GitOps.
+# It does the same job for one app: when the file changes on the branch, it installs that change. It is a small
+# stand-in to show the idea. On your team's cluster, use applicationset.yaml instead.
+#
+# Change FILE and REPO below, then drop this into Import YAML in your project. Whoever can merge to that branch
+# can change this project, so point it only at a repository you trust.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: follow-git
+  labels: {app: follow-git}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: follow-git
+  labels: {app: follow-git}
+subjects:
+  - {kind: ServiceAccount, name: follow-git}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+---
+# The app from the Quick Start has a Role for its buttons. An app that follows Git does not, so this removes it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: follow-git
+  labels: {app: follow-git}
+rules:
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: follow-git-roles
+  labels: {app: follow-git}
+subjects:
+  - {kind: ServiceAccount, name: follow-git}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: follow-git}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: follow-git
+  labels: {app: follow-git}
+data:
+  follow.py: |
+    import os, re, subprocess, time, urllib.request as web
+    import hashlib, io, json, pathlib, tarfile
+    REPO, BRANCH, FILE, CHARTS = (os.environ[k] for k in ('REPO', 'BRANCH', 'FILE', 'CHARTS'))
+    HELM, LAYER = '/tmp/usr/bin/helm', '901f5f613869d7c459642989aac78572044708e8d333534d8339435932ad5ae2'
+    class Follow(web.HTTPRedirectHandler):
+        def redirect_request(self, *a):
+            r = super().redirect_request(*a)
+            r.remove_header('Authorization')
+            return r
+    def read(url, **headers):
+        with web.build_opener(Follow).open(web.Request(url, headers=headers), timeout=60) as r:
+            return r.read()
+    def helm():
+        # Helm 3.19.0 out of the alpine/helm image, pinned to a checksum.
+        token = json.loads(read('https://auth.docker.io/token?service=registry.docker.io&scope=repository:alpine/helm:pull'))['token']
+        raw = read(f'https://registry-1.docker.io/v2/alpine/helm/blobs/sha256:{LAYER}', Authorization='Bearer ' + token)
+        if hashlib.sha256(raw).hexdigest() != LAYER:
+            raise SystemExit('Helm does not match its checksum')
+        with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+            tar.extract('usr/bin/helm', '/tmp', filter='data')
+    def newest():
+        # Git's own listing, so a merge shows up at once.
+        refs = read(f'https://github.com/{REPO}.git/info/refs?service=git-upload-pack').decode(errors='replace')
+        return re.search(rf'([0-9a-f]{{40}}) refs/heads/{re.escape(BRANCH)}\n', refs)[1]
+    def install(commit):
+        text = read(f'https://raw.githubusercontent.com/{REPO}/{commit}/{FILE}').decode()
+        pack = re.search(r'(?m)^pack: "?([a-z][a-z0-9-]*)"?\s*$', text)[1]
+        version = re.search(r'(?m)^version: "?(\d+\.\d+\.\d+)"?\s*$', text)[1]
+        pathlib.Path('/tmp/app.yaml').write_text(text)
+        done = subprocess.run([HELM, 'upgrade', '--install', pack, f'{CHARTS}/{pack}-{version}.tgz', '-f', '/tmp/app.yaml',
+                               '--set', 'buttons=false', '--set-string', f'follows=https://github.com/{REPO}/blob/{BRANCH}/{FILE}',
+                               '--take-ownership', '--history-max', '3'], capture_output=True, text=True)
+        if done.returncode:
+            raise RuntimeError(done.stderr.strip()[-600:])
+        return f'{pack} {version}'
+    if not os.path.exists(HELM):
+        helm()
+    print(f'Following {FILE} in {REPO}, branch {BRANCH}', flush=True)
+    last, checked, trouble = '', 0, ''
+    while True:
+        try:
+            now = newest()
+            # A new commit is applied at once. Every five minutes the same one is applied again, which undoes changes made by hand.
+            if now != last or time.monotonic() - checked > 300:
+                what = install(now)
+                if now != last or trouble:
+                    print(f'Commit {now[:7]} is in place: {what}', flush=True)
+                last, checked, trouble = now, time.monotonic(), ''
+        except Exception as error:
+            if str(error) != trouble:
+                print(f'Not applied, and the app stays as it was. {type(error).__name__}: {error}', flush=True)
+            trouble = str(error)
+        time.sleep(20)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: follow-git
+  labels: {app: follow-git}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: follow-git}}
+  template:
+    metadata: {labels: {app: follow-git}}
+    spec:
+      serviceAccountName: follow-git
+      containers:
+        - name: follow-git
+          image: registry.access.redhat.com/ubi9/python-312@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c
+          command: [python3, -u, /follow/follow.py]
+          env:
+            - {name: REPO, value: jfaett/openshift-ai-quick-start-packs}
+            - {name: BRANCH, value: main}
+            - {name: FILE, value: golden-path/development/leave-requests.yaml}
+            - {name: CHARTS, value: "https://jfaett.github.io/openshift-ai-quick-start-packs/charts"}
+            - {name: HOME, value: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          volumeMounts:
+            - {name: script, mountPath: /follow, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: script, configMap: {name: follow-git}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}

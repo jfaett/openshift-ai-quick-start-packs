@@ -1,0 +1,5 @@
+# With branch protection on, these need the named owner's approval. Replace the name with your platform team.
+/golden-path/production/ @jfaett
+/golden-path/checks/ @jfaett
+/golden-path/gitops/ @jfaett
+/.github/ @jfaett
