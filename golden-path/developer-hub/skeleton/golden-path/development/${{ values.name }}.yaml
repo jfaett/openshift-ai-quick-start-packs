@@ -1,5 +1,5 @@
 pack: handle-a-request
-version: 1.2.0
+version: 1.2.1
 owner: ${{ values.owner }}
 title: ${{ values.title | dump }}
 voice: ${{ values.voice | dump }}

@@ -6,9 +6,9 @@ Small AI apps that each solve one business problem. Each installs in a free Red 
 
 | App | What it does | Version |
 | --- | --- | --- |
-| [Handle a request](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-request.html) | Clear the request pile, by the rules. | 1.2.0 |
-| [Approve a discount](https://jfaett.github.io/openshift-ai-quick-start-packs/approve-a-discount.html) | Say yes to the right deals, right away. | 1.1.0 |
-| [Handle a return](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-return.html) | Answer every return in seconds, by the policy. | 1.2.0 |
+| [Handle a request](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-request.html) | Clear the request pile, by the rules. | 1.2.1 |
+| [Approve a discount](https://jfaett.github.io/openshift-ai-quick-start-packs/approve-a-discount.html) | Say yes to the right deals, right away. | 1.1.1 |
+| [Handle a return](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-return.html) | Answer every return in seconds, by the policy. | 1.2.1 |
 
 An AI model reads each request and drafts the reply. Written rules make the decision, and anything unclear goes to a person. The rules and requests are fictional, so use made-up text while you try them.
 
