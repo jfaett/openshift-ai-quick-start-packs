@@ -40,6 +40,6 @@ Whoever can merge to `main` can change the apps that follow it.
 | Part | Status |
 | --- | --- |
 | Checks | Run on every pull request here |
-| `follow-git.yaml` | Installed, updated, undone and repaired an app through a real Kubernetes API, without running the app. Not yet run in a Sandbox |
+| `follow-git.yaml` | Run live in a Developer Sandbox. With pack 1.2.1, a merged rule change was answering requests within 30 seconds, and none failed. A new pack version also arrived cleanly |
 | `applicationset.yaml` | Created, updated, repaired, promoted and removed apps with Argo CD 3.2.0 and a real Kubernetes API, without running the apps. Not yet run with OpenShift GitOps on an OpenShift cluster |
 | Developer Hub form | Passes the Backstage template schema, and its output passes the checks. Not yet run in Developer Hub |
