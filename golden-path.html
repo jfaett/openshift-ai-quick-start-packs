@@ -115,14 +115,15 @@ code{font-family:var(--mono,monospace);overflow-wrap:anywhere}
 <p>Now change a limit in the file on GitHub and merge it. In our Sandbox test the app followed in about 30 seconds. To undo a change, choose Revert on the merged pull request and merge that too.</p>
 </div></section>
 <section class="band" aria-labelledby="team-title"><div class="wrap">
-<h2 id="team-title">Then on your own cluster</h2>
-<p>The Sandbox uses a small stand-in for the part that follows Git. On your team’s cluster, Red Hat OpenShift GitOps does that job for every app at once.</p>
+<h2 id="team-title">Then take the golden path</h2>
+<p>This page is a first taste, small enough for a free Sandbox. The golden path does the same job on a real cluster, for whole teams.</p>
 <div class="levels">
-<div class="stack"><h3>One setup for all apps</h3><p>A platform administrator adds <a href="https://github.com/jfaett/openshift-ai-quick-start-packs/blob/main/golden-path/gitops/applicationset.yaml">one file</a>. After that, each app file becomes a running app in its own project.</p></div>
-<div class="stack"><h3>Production has its own gate</h3><p>Copy a file from development to production in a second pull request. The check refuses anything development is not already running. With branch protection on, the owner must approve.</p></div>
-<div class="stack"><h3>A form instead of a file</h3><p>Red Hat Developer Hub can ask a few questions and open the pull request. <a href="https://github.com/jfaett/openshift-ai-quick-start-packs/tree/main/golden-path/developer-hub">The template</a> is a proposal and has not run in Developer Hub yet.</p></div>
+<div class="stack"><h3>Ask with a short form</h3><p>A team picks an AI app in Red Hat Developer Hub and answers a few questions. The form opens the pull request for them.</p></div>
+<div class="stack"><h3>Get checked, then approved</h3><p>Every request is checked. Production requests wait for a person.</p></div>
+<div class="stack"><h3>Get a ready project</h3><p>Red Hat OpenShift GitOps sets up the team’s project, with its limits and permissions, and then the app.</p></div>
 </div>
-<p><a href="https://github.com/jfaett/openshift-ai-quick-start-packs/tree/main/golden-path">Read the golden path files and what has been tested</a></p>
+<div class="row"><a class="cta" href="https://github.com/LoganCorderRedHat/OpenShift_AI_Golden_Paths">See the golden path</a></div>
+<p class="small">The golden path is a separate demo by Logan Corder. The app you built here does not connect to it yet. <a href="https://github.com/jfaett/openshift-ai-quick-start-packs/tree/main/golden-path">See the files behind this page and what has been tested</a>.</p>
 </div></section>
 </main>
 <footer><div class="wrap row"><span class="small">The people team and its rules are fictional. This is a prototype, not an official or supported Red Hat product.</span><a href="index.html">Back to the Quick Start</a></div></footer>

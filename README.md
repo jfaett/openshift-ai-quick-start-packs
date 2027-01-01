@@ -6,9 +6,9 @@ Small AI apps that each solve one business problem. Each installs in a free Red 
 
 | App | What it does | Version |
 | --- | --- | --- |
-| [Handle a request](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-request.html) | Clear the request pile, by the rules. | 1.2.2 |
-| [Approve a discount](https://jfaett.github.io/openshift-ai-quick-start-packs/approve-a-discount.html) | Say yes to the right deals, right away. | 1.1.2 |
-| [Handle a return](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-return.html) | Answer every return in seconds, by the policy. | 1.2.2 |
+| [Handle a request](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-request.html) | Clear the request pile, by the rules. | 1.3.1 |
+| [Approve a discount](https://jfaett.github.io/openshift-ai-quick-start-packs/approve-a-discount.html) | Say yes to the right deals, right away. | 1.2.1 |
+| [Handle a return](https://jfaett.github.io/openshift-ai-quick-start-packs/handle-a-return.html) | Answer every return in seconds, by the policy. | 1.3.1 |
 
 An AI model reads each request and drafts the reply. Written rules make the decision, and anything unclear goes to a person. The rules and requests are fictional, so use made-up text while you try them.
 
@@ -18,7 +18,7 @@ Open its page and follow the steps. You can also save its `.yaml` file and add i
 
 ## Take one to your team
 
-[The golden path](https://jfaett.github.io/openshift-ai-quick-start-packs/golden-path.html) shows how a team keeps an app in Git, checks every change and lets OpenShift install it. The files are in [golden-path](golden-path).
+[This example](https://jfaett.github.io/openshift-ai-quick-start-packs/golden-path.html) shows how a team keeps an app in Git, checks every change and lets OpenShift install it. The files are in [golden-path](golden-path).
 
 ## Good to know
 
