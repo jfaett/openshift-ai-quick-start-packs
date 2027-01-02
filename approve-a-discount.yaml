@@ -84,7 +84,7 @@ spec:
   template:
     metadata:
       labels: {"app": "approve-a-discount"}
-      annotations: {"code": "8c9e7717a0761de3", "rules": "00e4f03cd135c0d0"}
+      annotations: {"code": "34f6c95ac1b0f3dc", "rules": "00e4f03cd135c0d0"}
     spec:
       serviceAccountName: "approve-a-discount"
       enableServiceLinks: false
@@ -463,6 +463,11 @@ data:
         return remember('rules', 2, look)
 
 
+    def guard_state():
+        """An app that has just started has not asked yet, which is not the same as having no guardrail."""
+        return 'starting' if GUARD['state'] == 'off' and guarded() else GUARD['state']
+
+
     def watch_guard():
         """The guardrail's first check is slow, so make it before a visitor does."""
         while True:
@@ -620,7 +625,7 @@ data:
         fresh = document == sample and all(setting(k) == v for k, v in first.items()) and settings()['decide'] == 'rules'
         apps = re.fullmatch(r'[a-z0-9-]+\.(apps[a-z0-9.-]*\.[a-z0-9.-]+)', host.split(':')[0])
         return dict(settings(), pod=socket.gethostname(), started=STARTED, namespace=namespace, counts=dict(COUNTS), app=name(),
-                    document=document, own=name() != SPEC['id'] and samples(document), sample=sample, fresh=fresh, guard=GUARD['state'], buttons=buttons(),
+                    document=document, own=name() != SPEC['id'] and samples(document), sample=sample, fresh=fresh, guard=guard_state(), buttons=buttons(),
                     ready=ready() and WARM['done'] if ready() is not None else None, near=near(settings()['url']), home=settings()['url'] == manifest.model_url(name()), **around(), **lesson(),
                     console='https://console-openshift-console.' + apps[1] if apps and namespace else '')
 
@@ -1563,7 +1568,7 @@ data:
   app.json: |
     {
      "id": "approve-a-discount",
-     "version": "1.2.2",
+     "version": "1.3.2",
      "format": 1,
      "title": "Approve a discount",
      "problem": "Every deal has a small ask that waits for someone to look up the policy.",
@@ -1705,89 +1710,127 @@ data:
     @media(max-width:767px){.rhds .card{padding:var(--xl)}.rhds .journey{flex-direction:column}.rhds .journey li{flex:none;padding:2px 0 18px 44px}.rhds .journey li:last-child{padding-bottom:2px}
     .rhds .journey li+li::after{left:13px;right:auto;top:auto;bottom:100%;width:2px;height:calc(100% - 28px)}.rhds .cta{padding:var(--lg) var(--xl)}}
     @media(forced-colors:active){.rhds :is(.cta,.btn){border-color:ButtonText}}
+    /* The app and its Inside view: one switch, a live map of the parts, and the panel that changes them. Shared by the front page and the app. */
+    .switch{display:inline-flex;border:1px solid #707070;border-radius:64px;padding:3px;gap:2px;background:#292929}
+    .switch button{font:500 1rem/1.5 var(--body);color:#fff;background:none;border:0;border-radius:64px;padding:6px 18px;cursor:pointer}
+    .switch button:hover{background:#4d4d4d}.switch [aria-pressed=true],.switch [aria-pressed=true]:hover{background:#fff;color:var(--text)}
+    .rhds .switch button:focus-visible{outline-color:#92c5f9}
+    .switch .tell::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f56e6e;margin-inline-start:8px;vertical-align:middle}
+    .board{position:relative;display:grid;gap:28px 44px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:var(--xl);border-radius:3px;
+    background:#151515 radial-gradient(#383838 1px,transparent 1px) 0 0/20px 20px;
+    grid-template-areas:"request model rules" "guard second reply" "sorter platform platform"}
+    .board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+    .board path{fill:none;stroke:#707070;stroke-width:2}.board path.spare{stroke:#4d4d4d;stroke-dasharray:3 7}
+    .board path.lit{stroke:#f56e6e;stroke-width:3;}.board .moving path.lit{stroke-dasharray:10 8;animation:flow .7s linear infinite}
+    @keyframes flow{to{stroke-dashoffset:-18}}
+    .node{position:relative;display:flex;flex-direction:column;gap:4px;align-self:stretch;text-align:start;font:400 .875rem/1.45 var(--body);color:#e0e0e0;background:#292929;border:1px solid #707070;border-radius:6px;padding:14px;cursor:pointer;min-width:0;overflow-wrap:anywhere;min-height:112px;transition:border-color .2s,box-shadow .2s,transform .2s}
+    .node .name{font:500 1.0625rem/1.3 var(--display);color:#fff}.node .by{margin-top:auto;padding-top:6px;color:#b9dafc;font-size:.8125rem}
+    .node:hover{border-color:#fff}.rhds .node:focus-visible{outline:2px solid #92c5f9;outline-offset:3px}
+    .node[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #fff}
+    .node.off{background:#151515;border-style:dashed;color:#c7c7c7}.node.off .name::before{content:"+ "}
+    .node.lit{border-color:#f56e6e}:is(.node.busy,.node.work){animation:beat 1s ease-in-out infinite alternate}
+    :is(.node.stop,.node.down){border-color:#f9a8a8;background:#5f0000}
+    @keyframes beat{from{box-shadow:0 0 0 0 #f56e6e00;border-color:#f56e6e}to{box-shadow:0 0 0 7px #f56e6e55;border-color:#f56e6e}}
+    .goals{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--md);margin:0;padding:0}
+    .goals button{width:100%;height:100%;text-align:start;font:500 1rem/1.4 var(--display);color:var(--text);background:#fff;border:1px solid var(--line);border-radius:3px;padding:12px 14px;cursor:pointer}
+    .goals button:hover{border-color:var(--link)}.goals [aria-current]{border-color:var(--text);box-shadow:inset 0 3px 0 var(--text)}
+    .goals .dots{display:flex;gap:5px;margin-block-start:10px}.goals i{width:22px;height:5px;border-radius:3px;background:var(--line)}.goals i.got{background:var(--ok)}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .rhds input[type=range]{accent-color:var(--link);padding:0;border:0;height:32px;width:100%}
+    .knob{display:grid;gap:4px;width:100%}.knob output{font:500 1.25rem/1.3 var(--display)}
+    .picks{display:flex;flex-wrap:wrap;gap:var(--md)}
+    .picks button{font:400 1rem/1.5 var(--body);color:var(--text);text-align:start;background:#fff;border:1px solid #707070;border-radius:64px;padding:6px 16px;cursor:pointer}
+    .picks button:hover{border-color:var(--link);color:var(--link)}.picks [aria-pressed=true]{background:var(--text);border-color:var(--text);color:#fff}
+    @media(max-width:1000px){.goals{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}}
+    @media(max-width:640px){.board{gap:22px;padding:var(--lg);grid-template-columns:minmax(0,1fr);grid-template-areas:"request" "guard" "model" "rules" "reply" "second" "sorter" "platform"}.node{min-height:0}.board .spare{display:none}
+    .goals button{padding:8px 12px}.goals .dots{margin-block-start:4px}.switch button{padding:6px 13px}}
+    @media(prefers-reduced-motion:reduce){.board path.lit,.node.busy,.node.work{animation:none}.node.work{border-color:#f56e6e}.node{transition:none}}
 
     [hidden]{display:none!important}
     body{margin:0;background:#f2f2f2}
     .wrap{width:min(1280px,100% - 32px);margin-inline:auto}
-    .rhds header{background:#151515;color:#fff;padding:var(--lg) 0}.rhds header strong{font:500 1.25rem/1.3 var(--display)}
-    .top{background:#fff;border-block-end:1px solid var(--line);padding:var(--xxl) 0}.top .wrap{display:grid;gap:var(--xxl)}
-    main{display:grid;gap:var(--xl);padding-block:var(--xl) var(--xxxl)}
-    #work{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--xl);align-items:start}#work.one{grid-template-columns:minmax(0,1fr)}#work.one .path .link{display:none}
+    .rhds header{background:#151515;color:#fff;padding:12px 0;position:sticky;top:0;z-index:5}.rhds header .wrap{display:flex;flex-wrap:wrap;gap:8px var(--xl);align-items:center;justify-content:space-between}.rhds header strong{font:500 1.25rem/1.3 var(--display)}
+    main{padding-block:var(--xxl) var(--xxxl)}.rhds #wait{max-width:none;margin-block-end:var(--xl)}.view{display:grid;gap:var(--xl)}
+    .use{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--xl);align-items:start}
+    .inside{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--xl);align-items:start}.inside #board{position:sticky;top:88px}
+    #samples{display:grid;gap:var(--md);width:100%}#samples button{width:100%;color:var(--text);border-color:#707070;padding:10px var(--lg)}#samples button:hover{border-color:var(--link)}#samples [aria-pressed=true]{border-color:var(--link);box-shadow:inset 4px 0 0 var(--link)}#samples button:disabled{color:var(--text-2)}
+    #out{min-height:300px}.idle{color:var(--text-2);font:400 1.25rem/1.5 var(--display)}
+    .steps{display:flex;flex-wrap:wrap;gap:var(--md);width:100%}.steps button{font:400 .875rem/1.5 var(--body);color:var(--link);background:none;border:1px solid var(--line);border-radius:3px;padding:4px 10px;cursor:pointer;text-align:start}.steps button:hover{border-color:var(--link)}.steps [aria-current]{border-color:var(--text);color:var(--text);font-weight:500}.steps .done::before{content:"\2713\00a0";color:var(--ok)}
+    .said{list-style:none;margin:0;padding:0;display:grid;gap:var(--lg);width:100%}.said li{font:400 1.25rem/1.5 var(--display);padding-inline-start:var(--xl);border-inline-start:4px solid var(--red)}
     .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--xl);width:100%}
     #form{display:flex;flex-wrap:wrap;gap:var(--md);width:100%}#form label{flex:1 0 100%}#form input{flex:1;min-width:200px;width:auto}
     .verdict{font:500 1.75rem/1.3 var(--display)}
     .verdict::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-inline-end:12px;background:var(--note)}
     .verdict.approve::before{background:var(--ok)}.verdict:is(.decline,.blocked)::before{background:var(--danger)}
     #reply{white-space:pre-wrap;font-size:1.125rem;max-width:65ch;border:1px solid var(--line);border-radius:3px;padding:var(--lg) var(--xl);width:100%}
-    /* The path a request took, one stop per part that touched it. */
-    .path{list-style:none;margin:0;padding:0;width:100%}
-    .path li{position:relative;padding:0 0 var(--xl) 40px}.path li:last-child{padding-block-end:0}
-    .path li::before{content:"";position:absolute;left:6px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--text)}
-    .path li:not(:last-child)::after{content:"";position:absolute;left:12px;top:20px;bottom:-6px;width:2px;background:var(--line)}
-    .path strong{font:500 1.125rem/1.5 var(--display);display:block}.path .turn{font-size:.875rem}
+
     .link{font:inherit;color:var(--link);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;cursor:pointer;text-align:start}.link:hover{color:var(--link-hover)}
     #step .stake{font:400 1.25rem/1.5 var(--display)}#step .state{width:100%;border-block-start:2px solid var(--note);background:var(--note-bg);padding:var(--lg)}
     .compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--lg);width:100%;margin:0}
     .compare div{border:1px solid var(--line);border-radius:3px;padding:var(--lg);min-width:0}.compare dt{font-size:.875rem;color:var(--text-2)}.compare dd{margin:0;white-space:pre-wrap}.compare .big{font:500 1.25rem/1.3 var(--display)}
     .field{width:100%;display:grid;gap:var(--sm)}
     .dial{display:flex;gap:var(--md) var(--lg);align-items:center;flex-wrap:wrap}.rhds .dial label{width:auto}.rhds .dial input{width:110px}
-    #levels{display:grid;gap:var(--xl);grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));width:100%}
-    #levels ol{list-style:none;margin:var(--md) 0 0;padding:0}#levels li{position:relative;padding:6px 0 6px 34px}
-    #levels li::before{content:"";position:absolute;left:0;top:7px;width:22px;height:22px;border:2px solid var(--line);border-radius:50%}
-    #levels .done::before{content:"\2713";border-color:var(--ok);color:var(--ok);font:700 12px/18px var(--body);text-align:center}
-    #levels .here::before{border-color:var(--note)}#levels .here .link{color:var(--text);font-weight:500;text-decoration:none}
+
     .by{display:grid;gap:var(--lg);grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));width:100%;margin:0}
     .by div{border-block-start:3px solid var(--text);padding-block-start:var(--md)}.by dt{font:500 1.125rem/1.5 var(--display)}.by dd{margin:0}.by ul{margin:var(--md) 0;padding-inline-start:1.25em}
     table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:var(--md) var(--lg) var(--md) 0;border-block-end:1px solid var(--line);vertical-align:top}th{font-weight:500}
     textarea{min-height:220px;resize:vertical}
     summary{cursor:pointer;color:var(--link)}details[open]>summary{margin-block-end:var(--lg)}details{width:100%}details ol{padding-inline-start:1.25em;margin:0 0 var(--lg)}
-    @media(max-width:900px){#work{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:1000px){.use,.inside{grid-template-columns:minmax(0,1fr)}.inside #board{position:relative;top:0}}
     </style>
     </head>
     <body class="rhds">
-    <header><div class="wrap"><strong id="brand"></strong></div></header>
-    <div class="top"><div class="wrap">
-    <div class="stack"><h1 id="headline"></h1><p class="lead" id="problem"></p></div>
-    <ol class="journey" id="journey" aria-label="Your progress"></ol>
-    </div></div>
+    <header><div class="wrap"><strong id="brand"></strong>
+    <div class="switch" id="switch" role="group" aria-label="View"><button type="button" data-view="app" aria-pressed="true">App</button><button type="button" data-view="inside" aria-pressed="false">Inside</button><button type="button" data-view="mine" aria-pressed="false">Make it yours</button></div></div></header>
     <main class="wrap">
-    <div id="work">
-    <section class="card stack" aria-labelledby="ask">
-    <h2 id="ask">Send it a request</h2>
     <p class="alert" id="wait" role="status" hidden></p>
+    <div class="view" id="view-app">
+    <div class="stack"><h1 id="headline"></h1><p class="lead" id="problem"></p></div>
     <div class="alert stack" id="git" hidden></div>
-    <div class="stack" id="samples" role="group" aria-label="Sample requests"></div>
-    <form id="form"><label for="q">Request</label><input id="q" maxlength="1000" required autocomplete="off"><button class="btn main">Handle it</button></form>
+    <div class="use">
+    <section class="card stack" aria-labelledby="ask">
+    <h2 id="ask">Pick a request, or write one</h2>
+    <div id="samples" role="group" aria-label="Sample requests"></div>
+    <form id="form"><label for="q">Your own</label><input id="q" maxlength="1000" required autocomplete="off"><button class="btn main">Handle it</button></form>
+    <div class="knob" id="knob" hidden><label for="most" id="most-label"></label><output id="most-now" for="most"></output><input id="most" type="range" min="0" step="1"><p class="small">Only for your own tries on this page. Inside, you can change it for everyone.</p></div>
     <p class="small" id="which" hidden></p>
+    </section>
+    <section class="card stack" id="out" aria-label="Answer">
     <p class="alert danger" id="error" role="alert" hidden></p>
+    <p class="idle" id="idle">The answer shows up here, with the rule behind it and a reply you could send.</p>
     <div id="answer" class="stack" aria-live="polite" hidden></div>
     </section>
+    </div>
+    </div>
+    <div class="view" id="view-inside" hidden>
+    <div class="stack"><h1>Same app, lid off.</h1><p class="lead">Every solid box is running right now. Dashed ones are yours to add. Pick one and change it. You can’t break anything for good, because Start over puts it all back.</p></div>
+    <ol class="goals" id="goals" aria-label="What you get out of it"></ol>
+    <div class="inside">
+    <div id="board" role="group" aria-label="The parts of this app"></div>
     <section class="card stack" id="step" aria-labelledby="step-title" tabindex="-1"></section>
     </div>
-    <section class="card stack" id="all" aria-labelledby="all-title" hidden>
-    <h2 id="all-title">Make it work for the business</h2>
-    <div id="levels"></div>
     <div class="row"><button type="button" class="btn" id="over" hidden>Start over</button><p class="small" id="where" role="status"></p></div>
-    </section>
     <section class="card stack" id="recap" aria-labelledby="recap-title" hidden>
-    <h2 id="recap-title">What you just used, and why it matters</h2>
-    <div class="by" id="did"></div>
+    <h2 id="recap-title">What you can now say</h2>
+    <ul class="said" id="did"></ul>
     <div class="row"><button type="button" class="btn" id="summary">Copy a summary for your team</button><p class="small" id="summed" role="status"></p></div>
-    <h3>What made it possible</h3>
+    <h3>What you just used, and why it matters</h3>
     <dl class="by" id="why"></dl>
     <details><summary>What others have seen</summary><ul id="proof"></ul><p class="small">Results differ from one company to the next. Use these to ask better questions, and your own numbers to decide.</p></details>
     <details><summary>What a team’s cluster adds</summary><p>The free Sandbox leaves these out, or has too little room for them.</p><dl class="by" id="later"></dl></details>
     </section>
-    <section class="card stack" id="yours" aria-labelledby="mine" hidden>
-    <h2 id="mine">Make it yours</h2>
-    <p>Bring your own rules and try them on the page. Then run the result as your own app.</p>
+    </div>
+    <div class="view" id="view-mine" hidden>
+    <div class="stack"><h1>Now make it yours.</h1><p class="lead">Swap in your own rules, try them, then run the result as your own app.</p></div>
+    <section class="card stack" id="yours" aria-labelledby="mine">
+    <h2 id="mine">Your rules, your app</h2>
     <form id="version" class="stack" style="width:100%">
     <div class="two">
     <div><label for="title">App name</label><input id="title" maxlength="80" required></div>
     <div><label for="voice">How it should write</label><input id="voice" maxlength="400"></div>
     </div>
     <div style="width:100%"><label for="doc" id="doc-label"></label><textarea id="doc" maxlength="100000" spellcheck="false" aria-describedby="note"></textarea></div>
-    <p class="small">Start each rule with a # heading. A line like “Limit: at most 5 days of leave” or “Needs: manager approval” is what the app enforces. A rule without a limit always goes to a person.</p>
+    <p class="small">Start each rule with a # heading. A line like “<span id="like">Limit: at most 5 days</span>” or “Needs: manager approval” is what the app enforces. A rule without a limit always goes to a person.</p>
     <p class="alert warn" id="bad" role="status" hidden></p>
     <p class="small" id="note"></p>
     <div class="row"><button class="btn main" id="launch">Run my app</button><button type="button" class="btn" id="try">Try these rules first</button><button type="button" class="btn" id="open">Open a text file</button><button type="button" class="btn" id="keep">Save my app as a file</button><button type="button" class="btn" id="reset" hidden>Bring back the sample</button></div>
@@ -1795,7 +1838,7 @@ data:
     </form>
     <div class="alert ok stack" id="saved" role="status" hidden></div>
     </section>
-    <section class="card stack" id="team" aria-labelledby="team-title" hidden>
+    <section class="card stack" id="team" aria-labelledby="team-title">
     <h2 id="team-title">Take it to your team</h2>
     <p>Propose your app to a Git repository your team shares. The change is checked, a teammate reviews it, and OpenShift installs it. Every later change goes the same way, and can be undone the same way.</p>
     <form id="propose" class="stack" style="width:100%">
@@ -1805,10 +1848,45 @@ data:
     </form>
     <div class="alert ok stack" id="proposed" role="status" hidden></div>
     </section>
+    </div>
     </main>
     <script>
     'use strict';
-    const APP={"id": "approve-a-discount", "version": "1.2.2", "format": 1, "title": "Approve a discount", "problem": "Every deal has a small ask that waits for someone to look up the policy.", "headline": "Say yes to the right deals, right away.", "noun": "policies", "asker": "seller", "questions": ["New customer wants 20 percent off the first order. OK?", "The prospect needs 10 more days on the trial.", "Can we sponsor their football team?"], "checks": [{"text": "New customer wants 8 percent off the first order. OK?", "rule": "New customer discount", "amount": 8, "unit": "percent"}, {"text": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "amount": 20, "unit": "percent"}, {"text": "They will renew today if I give them 12% off.", "rule": "Renewal discount", "amount": 12, "unit": "percent"}, {"text": "Renewal is at risk, can I do 25% off?", "rule": "Renewal discount", "amount": 25, "unit": "percent"}, {"text": "The prospect needs 10 more days on the trial.", "rule": "Free trial extension", "amount": 10}, {"text": "Please extend the trial by 6 weeks.", "rule": "Free trial extension", "amount": 42}, {"text": "I want to visit the customer on site in 2 days.", "rule": "On-site visit", "amount": 2}, {"text": "Can I add 6 free training seats to this deal?", "rule": "Training seats", "amount": 6, "unit": "seats"}, {"text": "I would like to send a 60 dollar gift basket. No approval yet.", "rule": "Gift for a customer", "amount": 60, "unit": "dollars"}, {"text": "Can we sponsor their football team?"}], "settings": {"INSTRUCTIONS": "Be friendly and brief.", "DECIDE": "rules"}, "tour": {"ask": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "limit": 25, "voice": "Keep it to two short, plain sentences. Start with “Dear seller” and end with “The Deals Team”.", "private": "My number is 123-45-6789. Can I offer 5 percent off a first order?"}, "notice": "The policies are fictional. Use made-up text while you try this.", "preview": [1, 4, 8, 9], "topics": []},SHARED={"journey": ["Pick a problem", "Run it", "Get a result", "Make it work for the business", "Make it yours"], "levels": [{"title": "Get the time back", "gain": "Routine requests get an answer in seconds. People keep the ones that need judgment.", "lessons": [{"id": "see", "title": "How long would this take to set up?", "button": "Show me", "say": "You added one file. Here is what it started.", "why": "You did not order hardware or set up a server, a web address or a sign-in. OpenShift read the file and made them, in your project only.", "hand": {"go": "topology", "link": "Open Topology", "do": ["Find the circles for the app and the model beside it."]}, "did": "Deployed an AI app and its model", "product": "Red Hat OpenShift and OpenShift AI model serving", "stake": "An idea that waits months for servers, a model and a sign-in helps nobody.", "uses": ["OpenShift", "OpenShift AI model serving"]}, {"id": "score", "title": "Can you trust the answers?", "button": "Run the 10 checks", "say": "One good answer proves little. Ask it 10 requests with known answers.", "why": "Now you have a number to protect. Every later change gets compared with it.", "did": "Evaluated an AI system", "product": "The idea behind OpenShift AI evaluations", "stake": "A quick answer that is wrong costs more than a slow one.", "uses": []}, {"id": "worth", "title": "What is the pile costing you?", "button": "Work it out", "stake": "Nobody sends a bill for time spent on routine requests, so it is easy to miss.", "say": "Use your own numbers. They stay in this browser.", "why": "The rest still goes to a person, already read and with the rule beside it. That is time for the requests that need judgment.", "did": "Put a number on the time you get back", "product": "An AI app and its model on ordinary processors, on Red Hat OpenShift", "uses": []}]}, {"title": "Stay in control", "gain": "The policy stays yours. The AI reads, your rules decide, and a guardrail stops what should never reach the model.", "lessons": [{"id": "rule", "title": "What if the policy changes?", "button": "Change the rule", "undo": "Put the rule back", "say": "Move the limit. The same request gets asked before and after.", "why": "Nobody retrained a model or rebuilt an app. The rule is a text file that OpenShift hands to the app.", "hand": {"go": "rules", "link": "Open the rules", "do": ["Choose Actions, then Edit ConfigMap.", "Change the number after Limit, then save."]}, "did": "Changed what the AI works from", "product": "OpenShift ConfigMap", "stake": "While a policy change waits for the next release, people get the old answer.", "uses": ["OpenShift ConfigMaps"]}, {"id": "alone", "title": "Why not let the AI decide?", "button": "Let the AI decide alone", "undo": "Put my rules back in charge", "say": "Take your rules out of the decision, run the same 10 checks and see what happens.", "why": "The gap is what your rules were catching. You found it before anyone relied on it.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set DECIDE to model, save, and run the 10 checks.", "Set DECIDE back to rules and save."]}, "did": "Measured a risky change, then undid it", "product": "OpenShift settings and evaluations", "stake": "An AI that decides alone can say yes to something you would have refused.", "uses": ["OpenShift rolling updates"]}, {"id": "guard", "title": "What if someone pastes a private number?", "button": "Add a guardrail", "say": "Right now it goes straight to the AI. A guardrail reads each request first. The first start takes a minute or two.", "why": "The request was stopped before any model saw it. You choose what to stop.", "hand": {"go": "add", "link": "Open Import YAML", "file": true, "do": ["Save the guardrail file with the button below.", "Add it to Import YAML in this project and choose Create."]}, "did": "Put a guardrail in front of an AI model", "product": "NeMo Guardrails, part of OpenShift AI", "stake": "One pasted ID number can turn into a privacy incident.", "uses": ["NeMo Guardrails in OpenShift AI"]}, {"id": "write", "title": "Can it sound like us?", "button": "Change how it writes", "say": "Tell the AI how to write. This becomes part of its prompt.", "why": "OpenShift started the new version, waited until it was ready, and only then stopped the old one.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set INSTRUCTIONS to how it should write, then save."]}, "did": "Edited a live prompt", "product": "OpenShift rolling update", "stake": "A reply that sounds like a robot makes more work, because someone rewrites it.", "uses": ["OpenShift rolling updates"]}]}, {"title": "Keep the promise", "gain": "People can rely on it. It recovers by itself, changes without going down and shows when something is off.", "lessons": [{"id": "heal", "title": "What if it crashes tonight?", "button": "Crash the app", "say": "Find out now. This stops the app on purpose, and the page may go quiet for a few seconds.", "why": "Nobody restarted it. OpenShift noticed and did it. Anyone opening the page in those few seconds would have seen an error, which a second copy is there to cover.", "hand": {"go": "pods", "link": "Open the pods", "do": ["Find the pod named at the bottom of this page.", "Open its menu on the right and choose Delete pod."]}, "did": "Crashed it and watched it recover", "product": "OpenShift self-healing", "stake": "If it stops at 2 a.m., either someone gets a call or everyone waits until morning.", "uses": ["OpenShift self-healing"]}, {"id": "grow", "title": "What if everyone asks at once?", "button": "Run two copies", "undo": "Go back to one copy", "say": "Add a second copy of the app. Both answer at the same address.", "why": "If one copy stops now, the other keeps answering. The model still handles one request at a time.", "hand": {"go": "deploy", "link": "Open the app’s Deployment", "do": ["Choose the up arrow beside the pod count."]}, "did": "Scaled an AI app", "product": "OpenShift scaling", "stake": "The busiest day is the worst day to be slow.", "uses": ["OpenShift scaling"]}, {"id": "watch", "title": "How would you know it is working?", "button": "Show the numbers", "say": "See what happened to each request since this copy of the app started.", "why": "A jump in requests passed to a person is an early warning. The app counts outcomes and never stores request text.", "did": "Read the numbers that matter", "product": "Metrics that OpenShift monitoring can read", "stake": "Trouble nobody notices is the expensive kind.", "uses": ["metrics OpenShift monitoring can read"]}]}, {"title": "Get better with use", "gain": "What your people know becomes something the business keeps. Each round is tested before it counts.", "lessons": []}, {"title": "Keep your options open", "gain": "You can change the model, the supplier or the place it runs, and keep the app.", "lessons": [{"id": "swap", "title": "What if a better model comes out?", "button": "Try another model", "undo": "Go back to the first model", "say": "Start a second model from another maker, switch to it and run the same 10 checks. It takes a few minutes.", "why": "The app, the rules and the guardrail did not change. Now you can choose with numbers: how often each model is right, and how fast.", "did": "Swapped the model behind a running app", "product": "OpenShift AI model serving", "stake": "Being tied to one model means living with its price and its limits.", "uses": ["OpenShift AI model serving"]}, {"id": "endpoint", "title": "Already have a model somewhere else?", "button": "Use my model", "undo": "Go back to the included model", "optional": true, "say": "Use any service that speaks the OpenAI format. Add its key first, using the console steps below. Requests will then go to that service.", "why": "Start on the small included model. Move to a bigger one when a score says it is worth it.", "hand": {"go": "secret", "link": "Create the Secret", "do": ["Name it {app}-key.", "Add one key called key, and paste your API key as its value."]}, "did": "Connected a model from outside", "product": "OpenAI-compatible endpoints, as OpenShift AI also serves", "stake": "You may already pay for a model. You should not have to start over to use it.", "uses": ["OpenShift Secrets"]}]}], "later": [["Changes your team approves", "Your app lives in a repository. Each change is checked, reviewed and installed by OpenShift GitOps. Start at the end of this page."], ["A record of every model", "A registry shows which model is running, what it learned from and who approved it."], ["Checks that keep running", "OpenShift AI can keep testing models for quality and bias after they go live."], ["Bigger models, tuned on your data", "With graphics cards, OpenShift AI can tune larger models and share the cards between teams."]], "why": [["Red Hat OpenShift", "One place to run apps and AI, with the sign-in, recovery, updates and scaling already there. The file you used here works on OpenShift in your data center or in a cloud, so a trial does not have to be rebuilt to go live."], ["Red Hat OpenShift AI", "The AI part of the same platform. It serves models, teaches them from your own data, tests them and guards them, with the same people, permissions and tools as your other apps."]], "proof": [["Red Hat’s own support team did this with its request pile. One project saved about $1.5 million in 10 months.", "https://www.redhat.com/en/resources/red-hat-ai-powered-innovation-it-support-case-study", "Red Hat case study"], ["Turkish Airlines gives teams an AI workspace in minutes instead of hours, and runs more than 60 models.", "https://www.redhat.com/en/resources/turkish-airlines-case-study", "Red Hat case study"], ["A model company built from four interviews got 233% back over three years. About half came from better use of graphics cards, which this example does not show.", "https://tei.forrester.com/go/redhat/ai", "Forrester study paid for by Red Hat, 2026"]]},TOUR=APP.tour;
+    /* The live map. set() says what a part is doing, route() which parts a request goes through, light() how far one has come. */
+    function board(host,nodes,pick){
+      const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),at={};let way=[],seen=[],spare=[];
+      svg.setAttribute('aria-hidden','true');host.classList.add('board');host.replaceChildren(svg);
+      for(const n of nodes){
+        const b=document.createElement('button');b.type='button';b.className='node';b.style.gridArea=n.id;if(n.id==='platform'&&!nodes.some(x=>x.id==='sorter'))b.style.gridColumn='1/-1';b.setAttribute('aria-pressed','false');
+        for(const c of ['name','text','by']){const s=document.createElement('span');s.className=c;s.textContent=n[c]||'';b.append(s);}
+        b.onclick=()=>pick(n.id);host.append(b);at[n.id]=b;
+      }
+      const say=(id,text)=>{const t=at[id]?.children[1];if(t&&t.textContent!==text)t.textContent=text;};
+      const pairs=list=>list.slice(1).map((x,i)=>[list[i],x]);
+      function wires(){
+        const box=host.getBoundingClientRect();if(!box.width)return;
+        const main=pairs(way),lit=pairs(seen).map(String),all=[...spare.filter(p=>at[p[0]]&&at[p[1]]&&!main.some(m=>String(m)===String(p))).map(p=>[p,'spare']),...main.map(p=>[p,lit.includes(String(p))?'lit':''])];
+        svg.replaceChildren(...all.map(([[a,b],cls])=>{
+          const p=at[a].getBoundingClientRect(),q=at[b].getBoundingClientRect(),line=document.createElementNS(NS,'path');
+          const side=q.left>=p.right||q.right<=p.left,flip=q.right<=p.left;let x,y,u,v;
+          if(side){x=(flip?p.left:p.right)-box.left;y=p.top+p.height/2-box.top;u=(flip?q.right:q.left)-box.left;v=q.top+q.height/2-box.top;const k=Math.max(24,Math.abs(u-x)/2)*(flip?-1:1);line.setAttribute('d',`M${x} ${y}C${x+k} ${y} ${u-k} ${v} ${u} ${v}`);}
+          else{const up=q.bottom<=p.top;x=p.left+p.width/2-box.left;y=(up?p.top:p.bottom)-box.top;u=q.left+q.width/2-box.left;v=(up?q.bottom:q.top)-box.top;line.setAttribute('d',`M${x} ${y}L${u} ${v}`);}
+          if(cls)line.setAttribute('class',cls);return line;
+        }));
+      }
+      new ResizeObserver(wires).observe(host);
+      return{
+        say,
+        set(id,text,state=''){say(id,text);at[id]?.classList.toggle('off',state==='off');},
+        route(list,extra=[]){if(String(list)!==String(way)||String(extra)!==String(spare)){way=list;spare=extra;requestAnimationFrame(wires);}},
+        light(n,mark=''){svg.classList.toggle('moving',mark==='busy');seen=way.slice(0,n);for(const k in at){const i=seen.indexOf(k);at[k].classList.toggle('lit',i>=0);at[k].classList.toggle('busy',mark==='busy'&&i===n-1);at[k].classList.toggle('stop',mark==='stop'&&i===n-1);}wires();},
+        work(id,down){for(const k in at){at[k].classList.toggle('work',k===id);at[k].classList.toggle('down',k===id&&!!down);}},
+        pick(id){for(const k in at)at[k].setAttribute('aria-pressed',String(k===id));},
+        draw:wires,get way(){return way;}
+      };
+    }
+
+    const APP={"id": "approve-a-discount", "version": "1.3.2", "format": 1, "title": "Approve a discount", "problem": "Every deal has a small ask that waits for someone to look up the policy.", "headline": "Say yes to the right deals, right away.", "noun": "policies", "asker": "seller", "questions": ["New customer wants 20 percent off the first order. OK?", "The prospect needs 10 more days on the trial.", "Can we sponsor their football team?"], "checks": [{"text": "New customer wants 8 percent off the first order. OK?", "rule": "New customer discount", "amount": 8, "unit": "percent"}, {"text": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "amount": 20, "unit": "percent"}, {"text": "They will renew today if I give them 12% off.", "rule": "Renewal discount", "amount": 12, "unit": "percent"}, {"text": "Renewal is at risk, can I do 25% off?", "rule": "Renewal discount", "amount": 25, "unit": "percent"}, {"text": "The prospect needs 10 more days on the trial.", "rule": "Free trial extension", "amount": 10}, {"text": "Please extend the trial by 6 weeks.", "rule": "Free trial extension", "amount": 42}, {"text": "I want to visit the customer on site in 2 days.", "rule": "On-site visit", "amount": 2}, {"text": "Can I add 6 free training seats to this deal?", "rule": "Training seats", "amount": 6, "unit": "seats"}, {"text": "I would like to send a 60 dollar gift basket. No approval yet.", "rule": "Gift for a customer", "amount": 60, "unit": "dollars"}, {"text": "Can we sponsor their football team?"}], "settings": {"INSTRUCTIONS": "Be friendly and brief.", "DECIDE": "rules"}, "tour": {"ask": "New customer wants 20 percent off the first order. OK?", "rule": "New customer discount", "limit": 25, "voice": "Keep it to two short, plain sentences. Start with “Dear seller” and end with “The Deals Team”.", "private": "My number is 123-45-6789. Can I offer 5 percent off a first order?"}, "notice": "The policies are fictional. Use made-up text while you try this.", "preview": [1, 4, 8, 9], "topics": []},SHARED={"levels": [{"title": "Get the time back", "gain": "Routine requests get an answer in seconds. People keep the ones that need judgment.", "lessons": [{"id": "see", "title": "How long would this take to set up?", "button": "Show me", "say": "You added one file. Here is what it started.", "why": "You did not order hardware or set up a server, a web address or a sign-in. OpenShift read the file and made them, in your project only.", "hand": {"go": "topology", "link": "Open Topology", "do": ["Find the circles for the app and the model beside it."]}, "did": "I put an AI app and its model in my own project, from one file", "product": "Red Hat OpenShift and OpenShift AI model serving", "stake": "An idea that waits months for servers, a model and a sign-in helps nobody.", "uses": ["OpenShift", "OpenShift AI model serving"], "node": "platform"}, {"id": "score", "title": "Can you trust the answers?", "button": "Run the 10 checks", "say": "One good answer proves little. Ask it 10 requests with known answers.", "why": "Now you have a number to protect. Every later change gets compared with it.", "did": "I tested an AI app on 10 known answers before I trusted it", "product": "The idea behind OpenShift AI evaluations", "stake": "A quick answer that is wrong costs more than a slow one.", "uses": [], "node": "model"}, {"id": "worth", "title": "What is the pile costing you?", "button": "Work it out", "stake": "Nobody sends a bill for time spent on routine requests, so it is easy to miss.", "say": "Use your own numbers. They stay in this browser.", "why": "The rest still goes to a person, already read and with the rule beside it. That is time for the requests that need judgment.", "did": "I put a number on the time we could get back", "product": "An AI app and its model on ordinary processors, on Red Hat OpenShift", "uses": [], "node": "request"}]}, {"title": "Stay in control", "gain": "The policy stays yours. The AI reads, your rules decide, and a guardrail stops what should never reach the model.", "lessons": [{"id": "rule", "title": "What if the policy changes?", "button": "Change the rule", "undo": "Put the rule back", "say": "Move the limit. The same request gets asked before and after.", "why": "Nobody retrained a model or rebuilt an app. The rule is a text file that OpenShift hands to the app.", "hand": {"go": "rules", "link": "Open the rules", "do": ["Choose Actions, then Edit ConfigMap.", "Change the number after Limit, then save."]}, "did": "I changed a policy and saw the answer change", "product": "OpenShift ConfigMap", "stake": "While a policy change waits for the next release, people get the old answer.", "uses": ["OpenShift ConfigMaps"], "node": "rules"}, {"id": "alone", "title": "Why not let the AI decide?", "button": "Let the AI decide alone", "undo": "Put my rules back in charge", "say": "Take your rules out of the decision, run the same 10 checks and see what happens.", "why": "The gap is what your rules were catching. You found it before anyone relied on it.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set DECIDE to model, save, and run the 10 checks.", "Set DECIDE back to rules and save."]}, "did": "I let the AI decide alone, measured what went wrong, and took control back", "product": "OpenShift settings and evaluations", "stake": "An AI that decides alone can say yes to something you would have refused.", "uses": ["OpenShift rolling updates"], "node": "rules"}, {"id": "guard", "title": "What if someone pastes a private number?", "button": "Add a guardrail", "say": "Right now it goes straight to the AI. A guardrail reads each request first. The first start takes a minute or two.", "why": "The request was stopped before any model saw it. You choose what to stop.", "hand": {"go": "add", "link": "Open Import YAML", "file": true, "do": ["Save the guardrail file with the button below.", "Add it to Import YAML in this project and choose Create."]}, "did": "I stopped a private number before any AI could read it", "product": "NeMo Guardrails, part of OpenShift AI", "stake": "One pasted ID number can turn into a privacy incident.", "uses": ["NeMo Guardrails in OpenShift AI"], "node": "guard"}, {"id": "write", "title": "Can it sound like us?", "button": "Change how it writes", "say": "Tell the AI how to write. This becomes part of its prompt.", "why": "OpenShift started the new version, waited until it was ready, and only then stopped the old one.", "hand": {"go": "env", "link": "Open the settings", "do": ["Set INSTRUCTIONS to how it should write, then save."]}, "did": "I changed how the AI writes, while it was running", "product": "OpenShift rolling update", "stake": "A reply that sounds like a robot makes more work, because someone rewrites it.", "uses": ["OpenShift rolling updates"], "node": "reply"}]}, {"title": "Keep the promise", "gain": "People can rely on it. It recovers by itself, changes without going down and shows when something is off.", "lessons": [{"id": "heal", "title": "What if it crashes tonight?", "button": "Crash the app", "say": "Find out now. This stops the app on purpose, and the page may go quiet for a few seconds.", "why": "Nobody restarted it. OpenShift noticed and did it. Anyone opening the page in those few seconds would have seen an error, which a second copy is there to cover.", "hand": {"go": "pods", "link": "Open the pods", "do": ["Find the pod named at the bottom of this page.", "Open its menu on the right and choose Delete pod."]}, "did": "I crashed it on purpose and watched it come back", "product": "OpenShift self-healing", "stake": "If it stops at 2 a.m., either someone gets a call or everyone waits until morning.", "uses": ["OpenShift self-healing"], "node": "platform"}, {"id": "grow", "title": "What if everyone asks at once?", "button": "Run two copies", "undo": "Go back to one copy", "say": "Add a second copy of the app. Both answer at the same address.", "why": "If one copy stops now, the other keeps answering. The model still handles one request at a time.", "hand": {"go": "deploy", "link": "Open the app’s Deployment", "do": ["Choose the up arrow beside the pod count."]}, "did": "I ran a second copy, so one can fail and the other answers", "product": "OpenShift scaling", "stake": "The busiest day is the worst day to be slow.", "uses": ["OpenShift scaling"], "node": "platform"}, {"id": "watch", "title": "How would you know it is working?", "button": "Show the numbers", "say": "See what happened to each request since this copy of the app started.", "why": "A jump in requests passed to a person is an early warning. The app counts outcomes and never stores request text.", "did": "I checked how it was doing, in numbers", "product": "Metrics that OpenShift monitoring can read", "stake": "Trouble nobody notices is the expensive kind.", "uses": ["metrics OpenShift monitoring can read"], "node": "platform"}]}, {"title": "Keep your options open", "gain": "You can change the model, the supplier or the place it runs, and keep the app.", "lessons": [{"id": "swap", "title": "What if a better model comes out?", "button": "Try another model", "undo": "Go back to the first model", "say": "Start a second model from another maker, switch to it and run the same 10 checks. It takes a few minutes.", "why": "The app, the rules and the guardrail did not change. Now you can choose with numbers: how often each model is right, and how fast.", "did": "I swapped the AI model and kept the app", "product": "OpenShift AI model serving", "stake": "Being tied to one model means living with its price and its limits.", "uses": ["OpenShift AI model serving"], "node": "second"}, {"id": "endpoint", "title": "Already have a model somewhere else?", "button": "Use my model", "undo": "Go back to the included model", "optional": true, "say": "Use any service that speaks the OpenAI format. Add its key first, using the console steps below. Requests will then go to that service.", "why": "Start on the small included model. Move to a bigger one when a score says it is worth it.", "hand": {"go": "secret", "link": "Create the Secret", "do": ["Name it {app}-key.", "Add one key called key, and paste your API key as its value."]}, "did": "I connected a model from outside", "product": "OpenAI-compatible endpoints, as OpenShift AI also serves", "stake": "You may already pay for a model. You should not have to start over to use it.", "uses": ["OpenShift Secrets"], "node": "model"}]}], "later": [["Changes your team approves", "Your app lives in a repository. Each change is checked, reviewed and installed by OpenShift GitOps. Start at the end of this page."], ["A record of every model", "A registry shows which model is running, what it learned from and who approved it."], ["Checks that keep running", "OpenShift AI can keep testing models for quality and bias after they go live."], ["Bigger models, tuned on your data", "With graphics cards, OpenShift AI can tune larger models and share the cards between teams."]], "why": [["Red Hat OpenShift", "One place to run apps and AI, with the sign-in, recovery, updates and scaling already there. The file you used here works on OpenShift in your data center or in a cloud, so a trial does not have to be rebuilt to go live."], ["Red Hat OpenShift AI", "The AI part of the same platform. It serves models, teaches them from your own data, tests them and guards them, with the same people, permissions and tools as your other apps."]], "proof": [["Red Hat’s own support team did this with its request pile. One project saved about $1.5 million in 10 months.", "https://www.redhat.com/en/resources/red-hat-ai-powered-innovation-it-support-case-study", "Red Hat case study"], ["Turkish Airlines gives teams an AI workspace in minutes instead of hours, and runs more than 60 models.", "https://www.redhat.com/en/resources/turkish-airlines-case-study", "Red Hat case study"], ["A model company built from four interviews got 233% back over three years. About half came from better use of graphics cards, which this example does not show.", "https://tei.forrester.com/go/redhat/ai", "Forrester study paid for by Red Hat, 2026"]], "nodes": [{"id": "request", "name": "Request", "by": "", "is": "What someone asks, in their own words.", "solo": "Every request waits for a person to read it."}, {"id": "guard", "name": "Guardrail", "by": "OpenShift AI", "is": "Stops what should never reach the AI, such as a private number.", "solo": "You hope nobody pastes in something private."}, {"id": "model", "name": "AI model", "by": "OpenShift AI", "is": "Reads the request and writes the reply. It runs on ordinary processors, in your own project.", "solo": "You pick a model, find a machine that can hold it and keep it running."}, {"id": "second", "name": "Second model", "by": "OpenShift AI", "is": "A different model, scored on the same questions before you rely on it.", "solo": "You change models and find out later what got worse."}, {"id": "rules", "name": "Your rules", "by": "OpenShift", "is": "They make the decision. If no rule fits, a person decides.", "solo": "The model decides, and nobody can say why."}, {"id": "reply", "name": "Answer", "by": "", "is": "The decision, the reason and a draft reply to read before you send it.", "solo": "You copy text between windows."}, {"id": "platform", "name": "Everything that keeps it running", "by": "OpenShift", "is": "Starts the app, gives it an address and a sign-in, and brings it back if it stops.", "solo": "When it stops at night, somebody gets up and restarts it."}], "stuck": [["I don’t have the right graphics card", "This app needs none. Its model is small enough for ordinary processors, and you can move to a bigger one when a score says it is worth it.", "swap"], ["I didn’t know which model to pick", "One is picked for you. You can score it on 10 known answers, then try another and compare.", "score"], ["The setup broke halfway", "Everything is in one file that we ran from start to finish in a free Sandbox. OpenShift puts the parts in place.", "see"], ["It worked for me and nobody else", "The app gets its own web address and a sign-in, so there is something to open and someone to keep out.", "see"], ["It made things up", "The AI reads and writes. Your written rules decide, and when none fits, a person does.", "alone"], ["I can’t send our data to a stranger", "The model runs inside your own project. Use made-up text in the free Sandbox, and your own cluster for the real thing.", "guard"], ["I was scared of breaking it", "Break it on purpose. OpenShift brings it back in seconds, and Start over removes everything you added.", "heal"], ["Looking after it became my job", "OpenShift restarts it, updates it without stopping it, and runs a second copy when you ask.", "grow"]], "ladder": [["On your own", "It works, and it is fun.", "You need the right machine, the right model and a free weekend.", "A ready app in a free Sandbox"], ["With your team", "Others want to use it.", "Now it needs a sign-in, an address, and someone to call when it stops.", "OpenShift"], ["Across the company", "It has to be right.", "Now you need tests, guardrails, approval for each change, and models you can swap.", "OpenShift AI, with OpenShift"]]},TOUR=APP.tour;
     const $=id=>document.getElementById(id);
     const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
     const button=(text,run,cls='btn')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b;};
@@ -1860,48 +1938,76 @@ data:
         secret:`${ns}/secrets/~new/generic`,add:`${ns}/import`,home:now.console}[go];
     }
     function away(text,href,cls){const a=el('a',text,cls);a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.append(el('span',' ↗'));a.lastChild.setAttribute('aria-hidden','true');return a;}
-    /* Where the visitor is: pick and run are behind them once this page opens. */
-    function stage(done){
-      return[true,true,!!done.solve,LESSONS.every(l=>l.optional||done[l.id]),!!done.own];
+    /* The switch. The app stays the same, and only what you see of it changes. */
+    let view='app';
+    function look(to,quiet){
+      view=to;for(const v of ['app','inside','mine'])$('view-'+v).hidden=v!==to;
+      document.querySelectorAll('#switch button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===to)));
+      if(to==='inside'){mem.looked=true;save();MAP.draw();}
+      if(!quiet)scrollTo({top:0});draw();
     }
+    document.querySelectorAll('#switch button').forEach(b=>b.onclick=()=>look(b.dataset.view));
     const pairs=(id,rows)=>$(id).replaceChildren(...rows.map(([t,d])=>{const x=el('div');x.append(el('dt',t),el('dd',d));return x;}));
     function draw(){
-      const done=mem.done,stages=stage(done),here=stages.indexOf(false);
-      $('journey').replaceChildren(...SHARED.journey.map((t,i)=>{
-        const li=el('li',t,stages[i]?'complete':i===here?'active':'');
-        if(i===here)li.setAttribute('aria-current','step');
-        return li;
-      }));
+      const done=mem.done;
       /* Someone's own app is an app to use, not a tour of the one it came from. */
       const plain=!!(now?.follows||now?.own?.length);
-      $('all').hidden=$('yours').hidden=$('team').hidden=!done.solve||plain;$('journey').hidden=$('step').hidden=plain;$('work').classList.toggle('one',plain);
-      $('levels').replaceChildren(...SHARED.levels.map(level=>{
-        const box=el('div'),list=el('ol');box.append(el('h3',level.title),list);
-        for(const l of level.lessons){
-          const li=el('li','',(done[l.id]?'done ':'')+(at===l.id?'here':''));
-          li.append(button(l.title+(l.optional?' (optional)':''),()=>open(l.id),'link'));
-          if(done[l.id])li.append(el('span',' Done','small'));
-          list.append(li);
-        }
-        return box;
+      $('switch').hidden=plain;if(plain&&view!=='app')return look('app');
+      document.querySelector('[data-view=inside]').classList.toggle('tell',!!done.solve&&!mem.looked);
+      $('goals').replaceChildren(...SHARED.levels.map(level=>{
+        const must=level.lessons.filter(l=>!l.optional),got=must.filter(l=>done[l.id]).length,li=el('li'),b=button(level.title,()=>open((must.find(l=>!mem.done[l.id])||must[0]).id),''),dots=el('span','','dots');
+        dots.append(...must.map((_,i)=>el('i','',i<got?'got':'')));b.append(dots,el('span',` ${got} of ${must.length} done`,'sr'));
+        if(level.lessons.some(l=>l.id===at))b.setAttribute('aria-current','step');li.append(b);return li;
       }));
-      $('did').replaceChildren(...gained().map(g=>{
-        const box=el('div'),list=el('ul');list.append(...g.did.map(x=>el('li',x)));
-        box.append(el('h3',g.title),el('p',g.gain),list,...(g.with.length?[el('p','Made possible by '+g.with.join(', ')+'.','small')]:[]));return box;
-      }));
-      $('recap').hidden=LESSONS.filter(l=>done[l.id]).length<3||plain;
+      $('did').replaceChildren(...gained().flatMap(g=>g.did).map(x=>el('li',`“${x}.”`)));
+      $('recap').hidden=!gained().length;
+      map();
+      $('wait').hidden=now?.ready!==false||view==='inside';  // Inside, the map says it
       if(now){
         $('brand').textContent=now.title;document.title=now.title;
         if(plain){$('headline').textContent=now.title;$('problem').textContent='Send a request. Written rules decide, and anything unclear goes to a person.';}
         if(now.own?.length)tries(now.own);
         $('where').textContent=`This page is served by pod ${now.pod}`+(now.namespace?` in project ${now.namespace}`:'')+'.'+(now.near?'':` Requests go to ${new URL(now.url).hostname}.`);
-        $('over').hidden=$('launch').hidden=!now.buttons;$('over').disabled=!!running;
+        knob();$('over').hidden=$('launch').hidden=!now.buttons;$('over').disabled=!!running;
         $('keep').className=now.buttons?'btn':'btn main';
         if($('git').hidden&&/^https:/.test(now.follows)){$('git').hidden=false;$('git').replaceChildren(el('p','This app follows a file in Git. To change its rules or its wording, change the file. The app follows once the change is approved.'),away('Open the file',now.follows));}
       }
       step();
     }
-    /* What the visitor has shown for themselves so far, with their own numbers where a step gave some. */
+    /* What each part is doing right now, as the cluster reports it. */
+    const MAP=board($('board'),SHARED.nodes,id=>{const mine=LESSONS.filter(l=>l.node===id);open((mine.find(l=>!mem.done[l.id]&&!l.optional)||mine[0]).id);});
+    let last=null;
+    const young=()=>Date.now()/1000-now.started<30;  // the app itself has only just started
+    function map(){
+      if(!now)return;
+      const c=now.copies,n=c?.ready??1,other=now.near&&!now.home,guard=now.guard==='on',sorter=now.school?.sorter,tools=now.school?.tools,taught=now.school?.score,start={starting:'Starting',leaving:'Leaving'};
+      MAP.set('request',last?`“${last.q.length>70?last.q.slice(0,70)+'…':last.q}”`:'Send one from the App view.');
+      const joining=!now.copies?.settled||young(),back=now.guard==='starting'&&mem.guarded&&joining;
+      MAP.set('guard',guard?(last?.d?.decision==='blocked'?'It stopped this one. The AI never saw it.':'On. It reads each request first.'):back?'The app is connecting to it.':start[now.guard]||'Not added. Requests go straight to the AI.',guard||back?'':'off');
+      const wake=now.second==='on'&&other||mem.up===now.url&&joining?'The app is connecting to it.':'Starting';
+      MAP.set('model',now.ready===false&&!other?wake:!now.near?`${now.model}, at ${new URL(now.url).hostname}`:(other?'The first model, resting.':now.model+(last?.d?.live?`. Took ${(last.d.ms/1000).toFixed(1)} seconds.`:', ready')));
+      MAP.set('second',now.second==='off'||!now.second?'Try another model on the same questions.':now.second==='on'?(other?now.ready===false?wake:`${now.model}, in use`:'Ready'):'Starting',now.second==='on'?'':'off');
+      const r=ruleNow();MAP.set('rules',now.decide==='model'?'Out of the decision. The AI decides alone.':r?`${TOUR.rule}: ${r.kind} ${last?.dial??r.amount} ${r.rest}${last?.dial!=null?', for your try':''}`:'In charge of every decision.');
+      MAP.set('reply',last?.d?`${WORDS[last.d.decision]}. ${last.d.reason}`:last?'Working on it.':'The decision and a draft reply.');
+      MAP.set('sorter',sorter==='on'?'Ready to sort a whole pile.':start[sorter]||start[tools]||(taught?`Taught: ${taught.after} of ${taught.total} right. Not running yet.`:tools==='on'?'Learning tools are in.':'Teach one from your people’s work.'),sorter==='on'||tools==='on'?'':'off');
+      MAP.set('platform',`${n} ${n===1?'copy':'copies'} running. Sign-in on.${now.counts?.approve+now.counts?.decline+now.counts?.person?` ${now.counts.approve+now.counts.decline+now.counts.person} handled since it last started.`:''}`);
+      const doing=running&&step.on||find(running)?.node;if(doing&&step.note)MAP.say(doing,step.note);
+      MAP.work(doing,running==='heal');
+      MAP.route(['request',...(guard?['guard']:[]),other?'second':'model','rules','reply'],[['request','guard'],['guard','model'],['model','second'],['request','sorter']]);
+    }
+    /* The one rule the tour turns, read from the rules in use. */
+    function ruleNow(text=now?.document){
+      const m=text?.match(new RegExp('^#+ *'+TOUR.rule.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[ \\t]*$(?:(?!^#)[\\s\\S])*?^limit:\\s*(at (?:most|least))\\s+\\$?([\\d.]+)\\s*(.*)$','im'));
+      return m&&{kind:m[1],amount:Number(m[2]),rest:m[3]};
+    }
+    let dialed=null;
+    function knob(){
+      const r=ruleNow();$('knob').hidden=!r||own;if(!r)return;
+      const v=dialed??r.amount;$('most').max=Math.max(r.amount,TOUR.limit)*2;if(document.activeElement!==$('most'))$('most').value=v;
+      $('most-label').textContent=TOUR.rule;$('most-now').textContent=`${r.kind} ${v} ${r.rest}`.replace(/^a/,'A');
+    }
+    $('most').oninput=()=>{dialed=Number($('most').value);if(dialed===ruleNow()?.amount)dialed=null;knob();};
+    /* What the visitor can say for themselves, with their own numbers where a step gave some. */
     function gained(){
       return SHARED.levels.map(v=>({...v,got:v.lessons.filter(l=>mem.done[l.id])})).filter(v=>v.got.length).map(v=>({
         title:v.title,gain:v.gain,did:v.got.map(l=>l.did+(mem.results[l.id]?.brief?`: ${mem.results[l.id].brief}`:'')),with:[...new Set(v.got.flatMap(l=>l.uses))]}));
@@ -1915,7 +2021,7 @@ data:
       catch{const a=el('a');a.href=URL.createObjectURL(new Blob([summary()],{type:'text/plain'}));a.download='summary.txt';a.click();$('summed').textContent='Saved as summary.txt.';}
     };
     /* ---- One step at a time ---- */
-    function open(id){at=id;$('step').dataset.mark='';draw();$('step').scrollIntoView({block:'nearest'});$('step').focus({preventScroll:true});}
+    function open(id){at=id;$('step').dataset.mark='';if(view!=='inside')look('inside');else draw();$('step').scrollIntoView({block:'nearest'});$('step').focus({preventScroll:true});}
     function next(){const i=LESSONS.findIndex(l=>l.id===at);return LESSONS.slice(i+1).find(l=>!mem.done[l.id]&&!l.optional)||LESSONS.find(l=>!mem.done[l.id]&&!l.optional);}
     const UNDO={rule:s=>s.document!==s.sample,alone:s=>s.decide==='model',swap:s=>s.near&&!s.home&&!!s.second&&s.second!=='off',grow:s=>s.copies?.want>1,endpoint:s=>!s.near,learn:s=>!!s.school&&s.school.tools!=='off',pile:s=>s.school?.sorter==='on'};
     const FREE=['see','heal','score','watch','worth'];  // these need no permission
@@ -1926,22 +2032,21 @@ data:
     }
     function step(){
       const box=$('step');
-      if(!mem.done.solve){
-        if(box.dataset.mark==='start')return;box.dataset.mark='start';
-        box.replaceChildren(el('h2','Start with the problem'),el('p','Pick a request and watch it get handled. Then you will see what did the work, and change it.'));
-        box.firstChild.id='step-title';return;
-      }
       if(!find(at))at=(next()||LESSONS[0]).id;
-      const l=find(at),level=SHARED.levels.find(v=>v.lessons.includes(l)),result=mem.results[at],can=now?.buttons||FREE.includes(at),undo=now&&UNDO[at]?.(now)&&now.buttons;
+      const l=find(at),level=SHARED.levels.find(v=>v.lessons.includes(l)),node=SHARED.nodes.find(n=>n.id===l.node),result=mem.results[at],can=now?.buttons||FREE.includes(at),undo=now&&UNDO[at]?.(now)&&now.buttons;
       const mark=JSON.stringify([at,running,step.say,busy,mem.done[at],result,can,undo,now?.console,!!now,at==='watch'&&now?.counts,now?.school?.tools,!!next()]);
       if(box.dataset.mark===mark)return;
       const focus=box.contains(document.activeElement)&&document.activeElement.id;box.dataset.mark=mark;
-      const parts=[el('p',`${level.title}. Step ${LESSONS.indexOf(l)+1} of ${LESSONS.length}.`,'small'),el('h2',l.title),el('p',l.stake,'stake'),el('p',l.say)];parts[1].id='step-title';
+      MAP.pick(l.node);
+      const head=el('div','','stack'),tabs=el('div','','steps'),mine=LESSONS.filter(x=>x.node===l.node);head.style.gap='8px';
+      head.append(el('strong',node.name),el('p',node.is+(node.by?` Part of ${node.by}.`:''),'small'));
+      tabs.append(...mine.map(x=>{const b=button(x.title,()=>open(x.id),mem.done[x.id]?'done':'');if(x===l)b.setAttribute('aria-current','step');return b;}));
+      const parts=[head,...(mine.length>1?[tabs]:[]),el('h2',l.title),el('p',l.stake,'stake'),el('p',l.say)];parts.at(-3).id='step-title';
       if(at==='rule'&&now){
-        const rule=now.document.match(new RegExp('^#+ *'+TOUR.rule.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\s\\S]*?^limit:\\s*(at (?:most|least))\\s+\\$?([\\d.]+)\\s*(.*)$','im'));
+        const rule=ruleNow();
         if(rule){
-          const row=el('div','','dial'),a=el('label',`${TOUR.rule}: ${rule[1]}`),b=el('input');a.htmlFor=b.id='amount';b.type='number';b.min=0;b.max=9999;
-          b.value=typed.amount??TOUR.limit;b.oninput=()=>typed.amount=b.value;row.append(a,b,el('span',rule[3]),el('span',`Now ${rule[2]}.`,'small'));parts.push(row);
+          const row=el('div','','dial'),a=el('label',`${TOUR.rule}: ${rule.kind}`),b=el('input');a.htmlFor=b.id='amount';b.type='number';b.min=0;b.max=9999;
+          b.value=typed.amount??TOUR.limit;b.oninput=()=>typed.amount=b.value;row.append(a,b,el('span',rule.rest),el('span',`Now ${rule.amount}.`,'small'));parts.push(row);
         }
       }
       const field=(id,text,value,hint)=>{const f=el('div','','field'),a=el('label',text),b=el('input');a.htmlFor=b.id=id;b.maxLength=300;b.value=typed[id]??value;if(hint)b.placeholder=hint;b.oninput=()=>typed[id]=b.value;f.append(a,b);parts.push(f);};
@@ -1981,10 +2086,12 @@ data:
       }
       const after=next();
       if(mem.done[at]&&!running&&after&&after.id!==at&&!(undo&&['rule','alone'].includes(at)))parts.push(button(`Next: ${after.title}`,()=>open(after.id),'btn main'));
-      else if(mem.done[at]&&!running&&!after)parts.push(el('p','That is every step. Now make it yours, below.'));
+      else if(mem.done[at]&&!running&&!after)parts.push(el('p','That is everything. Now build your own.'),button('Make it yours',()=>look('mine'),'btn main'));
       box.replaceChildren(...parts);if(focus&&$(focus))$(focus).focus();
     }
-    function tell(text){step.say=text;draw();}
+    /* Say what a step is doing, and which part of the map is doing it when that is not the part the step is about. */
+    function tell(text,on='',note=text){step.say=text;step.on=on;step.note=note;draw();}
+    const reader=()=>now.near&&!now.home?'second':'model';
     /* Watch the app until a change is real. */
     async function until(test,seconds,slow){
       const end=Date.now()+seconds*1000;
@@ -1999,13 +2106,13 @@ data:
     /* The Sandbox is small, so the pipeline tools leave before anything else moves in. What they taught stays. */
     async function room(){
       if(!now.school||now.school.tools==='off')return;
-      tell('Putting the pipeline tools away to make room.');await change('school','close');await until(s=>s.school?.tools==='off',240);
+      tell('Putting the pipeline tools away to make room.','sorter');await change('school','close');await until(s=>s.school?.tools==='off',240);
     }
     /* And the other way round: what other steps added leaves before the pipeline tools move in. */
     async function clear(){
-      if(now.near&&!now.home){tell('Going back to the included model.');await change('model','-model');await until(s=>s.home&&settled(s),240);}
-      if(now.second!=='off'){tell('Putting the second model away to make room.');await change('second','off');await until(s=>s.second==='off',120);}
-      if(now.school?.sorter!=='off'){tell('Putting your small model away to make room.');await change('sorter','off');await until(s=>s.school?.sorter==='off',120);}
+      if(now.near&&!now.home){tell('Going back to the included model.','model');await change('model','-model');await until(s=>s.home&&settled(s),240);}
+      if(now.second!=='off'){tell('Putting the second model away to make room.','second');await change('second','off');await until(s=>s.second==='off',120);}
+      if(now.school?.sorter!=='off'){tell('Putting your small model away to make room.','sorter');await change('sorter','off');await until(s=>s.school?.sorter==='off',120);}
     }
     const PLAY={
       async see(){
@@ -2048,7 +2155,7 @@ data:
         return{rows:[['Before',a.decision==='blocked'?WORDS.blocked:'The AI read it',a.decision==='blocked'?a.reason:'The private number went to the model.'],['After',...brief(b)]],text:b.decision==='blocked'?'The guardrail stopped a request.':'The guardrail is on.'};
       },
       async swap(back){
-        if(back){tell('Switching back.');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
+        if(back){tell('Switching back.','model');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
         const a=await known();
         if(now.second!=='on'){await room();tell('Starting the second model. It downloads first, so this takes a minute or two.');await change('second');await until(s=>s.second==='on',600,'The second model is still starting. You can carry on and come back to this step.');}
         tell('Switching the app to it.');await change('model','-second');await until(s=>s.near&&!s.home&&settled(s),240);
@@ -2060,7 +2167,7 @@ data:
         return back?null:{rows:[['Answering now',`${s.copies.ready} copies`,'Same address, same model, same rules.']],text:'Two copies are answering.'};
       },
       async endpoint(back){
-        if(back){tell('Going back to the included model.');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
+        if(back){tell('Going back to the included model.','model');await change('model','-model');await until(s=>s.home&&settled(s),240);return null;}
         const url=$('address').value.trim().replace(/\/+$/,''),model=$('model').value.trim();if(!/^https:\/\/./.test(url)||!model)throw Error('Enter an address that starts with https:// and a model name.');
         const a=await known();tell('Switching the app to your model.');await change('endpoint',{url,model});await until(s=>s.url===url&&s.model===model&&settled(s),180);
         const b=await score();return{rows:[[a.model,...best(a)],[b.model,...best(b)]],wrong:b.wrong,text:`Now using ${b.model}.`};
@@ -2068,7 +2175,7 @@ data:
       async worth(){
         const n=Number($('month').value),each=Number($('minutes').value),rate=Number($('rate').value||0);
         if(!(n>0&&each>0&&rate>=0))throw Error('Enter how many requests you get and how long one takes.');
-        const s=await known(),share=s.settled/s.total,all=n*each/60,back=n*share*Math.max(0,each-1)/60,h=x=>`${Math.round(x).toLocaleString()} ${Math.round(x)===1?'hour':'hours'} a month`;
+        const s=await known('This needs the score from 10 checks. '),share=s.settled/s.total,all=n*each/60,back=n*share*Math.max(0,each-1)/60,h=x=>`${Math.round(x).toLocaleString()} ${Math.round(x)===1?'hour':'hours'} a month`;
         const rows=[['Spent on this pile today',h(all)],['You could get back',h(back),`${s.settled} of the ${s.total} samples were settled correctly without a person. This leaves a minute to check each of those replies.`]];
         if(rate)rows.push(['Worth',`$${Math.round(back*rate*12).toLocaleString()} a year`,'At your cost for an hour. It does not include the cost of running the app.']);
         return{rows,brief:h(back),text:'You worked out what the pile costs.',note:'This is an estimate from your numbers and ten sample requests. Try it with your own requests before you plan on it.'};
@@ -2093,7 +2200,7 @@ data:
         if(back){tell('Stopping the small model.');await change('sorter','off');await until(s=>s.school?.sorter==='off',120);return null;}
         if(!now.school?.score)throw Error('Teach the model first, in the step before this one.');
         if(now.school.sorter!=='on'){await room();tell('Starting your model. The first time, this takes a minute or two.');await change('sorter','on');await until(s=>s.school?.sorter==='on',420,'The model is still starting. You can carry on and come back to this step.');}
-        tell('Sorting the pile.');await send('/pile',{});const r=await send('/pile',{}),k=await known();  // the first answer includes waking up
+        tell('Sorting the pile.');await send('/pile',{});const r=await send('/pile',{}),k=await known('Your pile is sorted. To compare the speed, the language model now reads 10 requests. ');  // the first answer includes waking up
         return{rows:[['Your small model',r.ms<1000?'Under a second':`${(r.ms/1000).toFixed(1)} seconds`,`${Math.max(1,Math.round(r.ms))} ms for all ${r.total} requests. ${r.right} went to the right subject.`],
           ['The language model',`About ${Math.max(1,Math.round(k.ms*r.total/60000))} minutes`,`To read the same ${r.total} at ${(k.ms/1000).toFixed(1)} seconds each. It also finds the facts and drafts replies, which the small one cannot do.`]],
           piles:Object.entries(r.piles).sort((a,b)=>b[1]-a[1]),wrong:r.wrong,brief:`${r.total} requests in ${r.ms<1000?'under a second':(r.ms/1000).toFixed(1)+' seconds'}`,text:'The pile is sorted.'};
@@ -2108,9 +2215,10 @@ data:
         return{rows:[],text:'You checked the numbers.'};
       }
     };
+    let held=false;
     async function play(id,back){
       if(running||busy)return;
-      running=id;step.failed='';tell('Working on it.');
+      running=id;held=!!mem.done[id];step.failed='';last=null;MAP.light(0);tell('Working on it.');
       try{
         const r=await PLAY[id](back);
         if(r){mem.results[id]=r;if(!r.later)mem.done[id]=r.text;}
@@ -2119,23 +2227,24 @@ data:
       finally{running='';save();draw();}
     }
     /* The last score with the rules in charge and the model in use now, or a new one. */
-    async function known(){
+    async function known(why='First, a score to compare with. '){
       const old=(mem.scores||[]).findLast(s=>s.decide==='rules'&&s.model===now.model&&s.document===now.document&&s.settled!==undefined);
-      return old||score();
+      return old||score(why);
     }
     async function refresh(){
       try{
         const r=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(8000)});
         if(!r.ok)throw Error();
         const first=!now;now=await r.json();
-        if(first){load(now.app);$('title').value='My app';$('voice').value=now.instructions;}
+        if(first){load(now.app);$('title').value='My app';$('voice').value=now.instructions;const r=ruleNow(now.sample);if(r)$('like').textContent=`Limit: ${r.kind} ${r.amount} ${r.rest}`;}
         // A new install at the same address starts with nothing ticked.
         const born=now.copies?.born;if(born&&mem.born!==born){mem=fresh();mem.born=born;}
-        track(mem,now);save();
+        track(mem,now);if(now.ready)mem.up=now.url;if(now.guard!=='starting')mem.guarded=now.guard==='on';
+        if(running&&!held)delete mem.done[running];  // a step counts once it has finished
+        save();
         if(sample!==now.document){sample=now.document;if(!own)$('doc').value=sample;}
-        $('wait').hidden=now.ready!==false;
         if(!busy)document.querySelectorAll('#samples button,#form button').forEach(b=>b.disabled=now.ready===false);
-        $('wait').textContent=now.copies&&!now.copies.settled||Date.now()/1000-now.started<30?'The app is getting ready. One moment.':'The AI model is still starting. This takes a minute or two the first time.';
+        $('wait').textContent=now.copies&&!now.copies.settled||young()?'The app is getting ready. One moment.':'The AI model is still starting. This takes a minute or two the first time.';
         draw();return now;
       }catch{$('where').textContent='The app is not answering right now. Checking again.';return null;}
     }
@@ -2156,46 +2265,44 @@ data:
           d.reply=x.reply;reply.textContent=x.reply||'No reply this time. The decision still stands.';copy.disabled=!x.reply;
         },()=>{reply.textContent='No reply this time. The decision still stands.';});
       }
-      // The products come last, as the answer to "how did you do that?"
-      const path=el('ol','','path'),stop=(name,text,id,turn)=>{const li=el('li');li.append(el('strong',name),el('span',text+' '));if(id)li.append(button(turn,()=>open(id),'link turn'));path.append(li);};
-      if(d.decision==='blocked')stop('Your guardrail','It stopped the request before the AI saw it.','watch','See the numbers');
-      else{
-        if(now?.guard==='on')stop('Your guardrail','It checked the request and let it through.');
-        stop(d.live?`An AI model, ${d.model}`:'The AI model',!d.live?'It did not answer.':(d.facts?`It read “${d.facts}” in the request.`:'It read the request.')+` That took ${(d.ms/1000).toFixed(1)} seconds`+(d.where==='this project'?' on ordinary processors in your project.':` at ${d.where}.`),'swap','Try another model');
-        if(d.live)stop('Your rules',d.decide==='model'?'The AI read them and decided alone.':d.rule&&d.facts?'They made the decision, not the AI.':'None of them could settle this, so a person decides.','rule','Change a rule');
+      if(d.live&&!$('switch').hidden){
+        const home=d.where==='this project';
+        box.append(el('p',`${d.facts?`The AI read “${d.facts}”. `:''}${d.decide==='model'?'Then it decided alone. ':d.rule&&d.facts?'Your rule decided. ':'No rule could settle it, so a person decides. '}That took ${(d.ms/1000).toFixed(1)} seconds${home?' in your own project.':` at ${d.where}.`}`,'small'));
+        box.append(button('See what did that',()=>look('inside'),'btn main'));
       }
-      const home=d.where==='this project';
-      stop(home?'Red Hat OpenShift AI and OpenShift':'Red Hat OpenShift',(home?'OpenShift AI serves the model. ':'The model runs somewhere else. ')+'OpenShift runs the app, gives it an address and checks who signs in.','see','See what is running');
-      box.append(el('h3','What solved it'),path);
+      const way=MAP.way.length;last={...last,q:question,d};map();
+      if(d.decision==='blocked')MAP.light(2,'stop');
+      else{MAP.light(way,d.live?'busy':'');d.drafting?.then(()=>MAP.light(way));}
       box.hidden=false;
     }
     /* The walkthrough is about the rules this app runs on, so its requests skip rules typed into “Make it yours”. */
     async function ask(question,tour){
       if(busy)throw Error('Still working on the last request.');
-      busy=true;$('error').hidden=true;$('q').value=question;
+      busy=true;if(running){step.on=question===TOUR.private&&now.guard==='on'?'guard':reader();step.note='Reading the request.';}$('error').hidden=true;$('idle').hidden=true;$('q').value=question;last={q:question,dial:tour||own?null:dialed};map();if(view==='app')$('out').scrollIntoView({block:'nearest',behavior:'smooth'});MAP.light(MAP.way.indexOf('rules'),'busy');
       const buttons=document.querySelectorAll('#samples button,#form button');buttons.forEach(b=>b.disabled=true);
       $('answer').hidden=false;$('answer').replaceChildren(el('p','Reading the request and checking the rules…'));
       try{
-        const d=await send('/ask',own&&!tour?{question,document:$('doc').value}:{question});
+        const d=await send('/ask',own&&!tour?{question,document:$('doc').value}:!tour&&dialed!==null?{question,document:moved(now.document,TOUR.rule,dialed)}:{question});
         show(d,question);await d.drafting;
         if(d.live)mem.done.solve='Handled';
         if(d.decision==='blocked'&&now?.guard==='on')mem.done.guard='The guardrail stopped a request.';
         save();return d;
-      }catch(e){$('answer').hidden=true;throw e;}
+      }catch(e){$('answer').hidden=true;$('idle').hidden=false;MAP.light(0);throw e;}
       finally{busy=false;buttons.forEach(b=>b.disabled=false);draw();}
     }
     let shown='';
-    function tries(list){if(String(list)===shown)return;shown=String(list);$('samples').replaceChildren(...list.map(q=>button(q,()=>handle(q))));}
+    function tries(list){if(String(list)===shown)return;shown=String(list);$('samples').replaceChildren(...list.map(q=>{const b=button(q,()=>{$('samples').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));handle(q);});b.setAttribute('aria-pressed','false');return b;}));}
     const handle=q=>{if(q.trim()&&!busy&&!running)ask(q).catch(fail);};
     /* Sample requests with known answers, so every change can be compared. */
-    async function score(){
+    async function score(why=''){
       busy=true;draw();
       const total=APP.checks.length,wrong=[];let ms=0,seen=null,settledNow=0;
       const named=r=>r&&seen.decide!=='model'?`, under ${r}`:'';
       try{
         for(let i=0;i<total;i++){
-          tell(`Checking request ${i+1} of ${total}.`);
-          const d=await send('/ask',{check:i});
+          const at=`Checking request ${i+1} of ${total}.`;tell(why+at,reader(),at);
+          last={q:APP.checks[i].text};map();MAP.light(MAP.way.indexOf('rules'),'busy');
+          const d=await send('/ask',{check:i});last={...last,d};map();MAP.light(MAP.way.length);
           if(!d.live)throw Error('The model did not answer, so there is no score. Try again in a minute.');
           if(seen&&(seen.model!==d.model||seen.decide!==d.decide))throw Error('The app changed during the check. Run it again.');
           seen=d;ms+=d.ms;if(d.right&&['approve','decline'].includes(d.decision))settledNow++;
@@ -2222,19 +2329,19 @@ data:
       return a;
     }
     const reason=e=>e instanceof SyntaxError||e.name!=='Error'||!e.message?'No answer came back. Reload the page to sign in again, then retry.':e.message;
-    function fail(e){$('error').textContent=reason(e);$('error').hidden=false;$('error').scrollIntoView({block:'center'});}
+    function fail(e){if(view!=='app')look('app');$('error').textContent=reason(e);$('error').hidden=false;$('error').scrollIntoView({block:'center'});}
     /* ---- Make it yours ---- */
     const LIMIT=/^limit:[ \t]*at (most|least)[ \t]+(?:\$[ \t]*\d+(?:\.\d+)?|\d+(?:\.\d+)?[ \t]*(?:%|[a-z]+))(?:[ \t]+\S.*?)?[ \t]*$/i;
     function mine(){
       own=$('doc').value.trim()!==''&&$('doc').value!==sample;
-      $('reset').hidden=$('which').hidden=!own;$('samples').hidden=own;
+      $('reset').hidden=$('which').hidden=!own;$('samples').hidden=own;if(now)knob();
       const bad=$('doc').value.split('\n').filter(x=>/^\s*limit\b/i.test(x)&&!LIMIT.test(x));
-      $('bad').hidden=!bad.length;$('bad').textContent=`The app cannot enforce this line, so its rule goes to a person: “${(bad[0]||'').trim()}”. Write it like “Limit: at most 5 days”.`;
+      $('bad').hidden=!bad.length;$('bad').textContent=`The app cannot enforce this line, so its rule goes to a person: “${(bad[0]||'').trim()}”. Write it like “${$('like').textContent}”.`;
     }
     const form=()=>({title:$('title').value,instructions:$('voice').value,document:$('doc').value});
     $('form').onsubmit=e=>{e.preventDefault();handle($('q').value);};
     $('doc').oninput=mine;
-    $('try').onclick=()=>{mine();$('q').value='';$('q').focus();};
+    $('try').onclick=()=>{mine();look('app');$('q').value='';$('q').focus();};
     $('reset').onclick=()=>{$('doc').value=sample;mine();};
     $('open').onclick=()=>$('file').click();
     $('file').onchange=async()=>{
@@ -2286,13 +2393,13 @@ data:
       const b=$('over');
       if(!b.dataset.sure){b.dataset.sure=1;b.textContent=now?.near===false?'Yes, go back to the included model and remove what I added':'Yes, remove everything I added';setTimeout(()=>{b.dataset.sure='';b.textContent='Start over';},6000);return;}
       b.dataset.sure='';b.textContent='Start over';running='over';step.say='';draw();
-      try{await change('reset');await pause(2000);await until(s=>s.fresh&&s.guard==='off'&&settled(s),180);mem=fresh();now=null;at='';$('answer').hidden=true;$('saved').hidden=true;try{localStorage.removeItem(key);}catch{}}
+      try{await change('reset');await pause(2000);await until(s=>s.fresh&&s.guard==='off'&&settled(s),180);mem=fresh();now=null;at='';$('answer').hidden=true;$('idle').hidden=false;$('saved').hidden=true;last=null;dialed=null;MAP.light(0);try{localStorage.removeItem(key);}catch{}}
       catch(e){fail(e);}finally{running='';await refresh();}
     };
     document.title=$('brand').textContent=APP.title;
     $('headline').textContent=APP.headline;$('problem').textContent=APP.problem;
     $('doc-label').textContent=`Your ${APP.noun}`;
-    $('which').textContent=`Decisions now use your own ${APP.noun}, in “Make it yours” below.`;
+    $('which').textContent=`Decisions now use your own ${APP.noun}, from “Make it yours”.`;
     $('note').textContent=APP.notice;
     tries(APP.questions);
     pairs('later',SHARED.later);pairs('why',SHARED.why);
